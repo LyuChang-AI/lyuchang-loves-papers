@@ -151,7 +151,10 @@ a{color:var(--pen)}
 /* settings (standalone version) */
 #settings{border:0;border-radius:10px;padding:22px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 12px 40px #0006}#settings::backdrop{background:#0008}
 #settings h2{margin:0 0 6px;font-size:21px}#settings .row+h2{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
-#settings form>label,#settings [data-for]>label{display:block;font-weight:600;font-size:15px;margin:12px 0 4px}#settings select{width:100%}
+#settings label:not(.check label,#setKinds label,.filebtn){display:block;font-weight:600;font-size:15px;margin:12px 0 4px}#settings select{width:100%}#settings p.quiet{margin:6px 0}#setNote:empty{display:none}
+#setKinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:12px 0 4px}#setKinds label{position:relative;cursor:pointer}#setKinds input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}#setKinds span{display:flex;align-items:center;justify-content:center;gap:5px;height:40px;border-radius:8px;background:var(--field);font-size:14.5px;white-space:nowrap}
+#setKinds .has span::after{content:'';width:7px;height:7px;border-radius:50%;background:light-dark(#16a34a,#4ade80)}#setKinds input:checked+span{background:var(--tint);color:var(--pen);font-weight:600;box-shadow:inset 0 0 0 2px var(--pen)}#setKinds input:focus-visible+span{outline:2px solid var(--pen);outline-offset:2px}#setKinds label:hover span{color:var(--pen)}
+.keyrow{display:flex;gap:8px;align-items:center;justify-content:space-between}.keyrow input{flex:1;min-width:0}.keyrow button{flex:none}#settings .row>.row{margin-left:auto}#setGet{font-size:14px;color:var(--pen);margin-top:8px}
 .check{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:15px}.check input{width:20px;height:20px;flex:none;accent-color:var(--pen)}
 #setWhy{font-weight:600;margin:0}#setErr{color:light-dark(#b00030,#ff9db4);font-size:15px;margin:6px 0}#setErr:empty{display:none}
 #backupIn{position:absolute;width:1px;height:1px;opacity:0;padding:0}.filebtn{background:var(--field);border-radius:6px;padding:7px 12px;font-size:15px;cursor:pointer}#backupIn:focus-visible{outline:0}.filebtn:has(+#backupIn:focus-visible){outline:2px solid var(--pen)}
