@@ -83,7 +83,7 @@
       const words = (s.match(/\p{L}{2,}/gu) || []).length, share = (s.match(/\p{L}/gu) || []).length / (s.replace(/\s/g, '').length || 1), norm = letters(s);
       const head = b.lines.length < 3 && (sum('b') || F.s > p.body * 1.15 || /^\d+(\.\d+)*\.?\s+\p{Lu}/u.test(s)) && words > 0 && norm.length > 3;
       const x0 = Math.min(...b.lines.map(l => l.x0)), x1 = Math.max(...b.lines.map(l => l.x1)), many = b.lines.length > 1;
-      Object.assign(b, { x0, x1, top: F.y - F.s * .82, bottom: b.lines.at(-1).y + F.s * .28, s: F.s, bold: sum('b'), italic: sum('i'), serif: sum('serif'), indent: many && F.x0 - b.lines[1].x0 > .7 * F.s && F.x0 - b.lines[1].x0 < 4 * F.s, center: many ? b.lines.every(l => Math.abs((l.x0 + l.x1 - x0 - x1) / 2) < F.s * .4) && b.lines.some(l => l.x0 - x0 > F.s * .6) : Math.abs((x0 + x1) / 2 - p.w / 2) < p.w * .02 && x1 - x0 < p.w * .75, sents: [] });
+      Object.assign(b, { x0, x1, top: F.y - F.s * .82, bottom: b.lines.at(-1).y + F.s * .28, s: F.s, bold: sum('b'), italic: sum('i'), serif: sum('serif'), indent: many && F.x0 - b.lines[1].x0 > .7 * F.s && F.x0 - b.lines[1].x0 < 4 * F.s, center: many ? b.lines.every(l => Math.abs((l.x0 + l.x1 - x0 - x1) / 2) < F.s * .4) && b.lines.some(l => l.x0 - x0 > F.s * .6) : Math.abs((x0 + x1) / 2 - p.w / 2) < p.w * .02 && x1 - x0 < p.w * .75 && !lines.some(l => l !== F && Math.abs(l.x0 - F.x0) < 2), sents: [] });
       b.go = share > .62 && !sum('mono') && (words >= 5 || head) && !(norm.length > 25 && refs.some(r => r.includes(norm.slice(0, 40)))); if (!b.go) return b;
       const cuts = [0]; for (const m of s.matchAll(/[.!?。！？]["”’)\]]*\s+(?=["“‘(\[]?[\p{Lu}\d])/gu)) if (!/(?:\bet al|\bFigs?|\bEqs?|\bSecs?|\bRefs?|\bTab|\bi\.e|\be\.g|\bvs|\bcf|\bDr|\bMr|\bMs|\bProf|\bNo|\bSt|\bapprox|\bresp|\bca|\bvol|\bpp|(?:^|[\s(.])\p{Lu})$/iu.test(s.slice(0, m.index)) || /[!?。！？]/.test(m[0][0])) cuts.push(m.index + m[0].length); cuts.push(s.length);
       for (let c = 0; c < cuts.length - 1; c++) {
@@ -176,9 +176,16 @@
   pdfEl.addEventListener('click', e => {
     if (!R || mode === 'off' || snipping || !getSelection().isCollapsed) return; const t = e.target.closest('.tr');
     if (t) { const s = e.target.closest('span[data-s]'), p = R.pages[t.dataset.n - 1]; if (!s) { active = null; return light(); } show(p, +s.dataset.s); if (mode === 'over') showPop([el('p', { dir: 'auto', textContent: p.sents[s.dataset.s].text }), tools(p, [+s.dataset.s])], s.getBoundingClientRect(), { stay: true }); return; }
-    const g = e.target.closest('.page'); if (!g) return; const p = R.pages[g.dataset.n - 1], c = document.caretPositionFromPoint?.(e.clientX, e.clientY) ?? (q => q && { offsetNode: q.startContainer, offset: q.startOffset })(document.caretRangeFromPoint?.(e.clientX, e.clientY)), d = c?.offsetNode?.parentElement;
-    if (!p.sents || !d?.dataset.i) return; const k = +d.dataset.i; let best = -1, far = 1e9; p.map.forEach(([a, b], i) => { if (a === k && p.owner[i] >= 0 && Math.abs(b - c.offset) < far) { far = Math.abs(b - c.offset); best = p.owner[i]; } }); if (best >= 0) show(p, best);
+    const hit = sentAt(e); if (hit) show(...hit);
   });
+  function sentAt(e) { // the sentence under the pointer, on either side
+    const t = e.target.closest?.('.tr'), s = t && e.target.closest('span[data-s]'); if (t) return s ? [R.pages[t.dataset.n - 1], +s.dataset.s] : null;
+    const g = e.target.closest?.('.page'); if (!g) return null; const p = R.pages[g.dataset.n - 1], c = document.caretPositionFromPoint?.(e.clientX, e.clientY) ?? (q => q && { offsetNode: q.startContainer, offset: q.startOffset })(document.caretRangeFromPoint?.(e.clientX, e.clientY)), d = c?.offsetNode?.parentElement;
+    if (!p.sents || !p.owner || !d?.dataset.i || d !== e.target.closest('span')) return null; const k = +d.dataset.i; let best = -1, far = 1e9; p.map.forEach(([a, b], i) => { if (a === k && p.owner[i] >= 0 && Math.abs(b - c.offset) < far) { far = Math.abs(b - c.offset); best = p.owner[i]; } }); return best >= 0 ? [p, best] : null;
+  }
+  let moved = null; pdfEl.addEventListener('pointermove', e => { // the partner sentence follows the mouse
+    if (e.pointerType !== 'mouse' || e.buttons || !R || mode === 'off' || snipping) return; if (!moved) requestAnimationFrame(() => { const ev = moved; moved = null; if (!R || mode === 'off' || !getSelection().isCollapsed || !$('pop').hidden) return; const hit = sentAt(ev); if (hit && !(active?.n === hit[0].n && active.id === hit[1])) { active = { n: hit[0].n, id: hit[1] }; light(); } }); moved = e;
+  }, { passive: true });
   function tools(p, ids) {
     const text = ids.map(i => p.sents[i].text).join(' '), done = fn => () => { hidePop(); getSelection().removeAllRanges(); fn(); }, first = p.owner.indexOf(ids[0]);
     return el('div', { className: 'acts' }, btn('讲解', done(() => explainText({ text, page: p.n })), 'main needsAI'), btn('提问', done(() => attach({ quote: text, page: p.n })), 'needsAI'), ...swatches('', k => done(() => { addMark({ kind: k, text, page: p.n, pos: Math.max(0, first) / (p.norm.length || 1) }); R.pages.forEach(paintMarks); })()), btn('复制译文', done(() => copy(ids.map(i => p.tr.querySelector('span[data-s="' + i + '"]')?.textContent || '').join(CJK() ? '' : ' ')))));
