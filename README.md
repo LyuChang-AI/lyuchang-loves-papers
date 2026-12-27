@@ -13,8 +13,10 @@
 
 点右上角“设置”，填入 AI 服务的 API key。不填 key 也能阅读、标注、查找和记笔记，只是没有讲解、翻译和问答。
 
-- Claude API：在 https://platform.claude.com 创建 key 并充值。它和 Claude 会员分开计费。
-- 其他服务：填兼容 OpenAI 格式的接口地址和模型名称。有些服务不允许网页直接访问，会显示“连不上 AI 接口”。
+“设置”里每家服务都有自己的入口：Claude、OpenAI、Gemini、DeepSeek、通义千问、智谱 GLM（国际版 z.ai）、Kimi、硅基流动、OpenRouter、Grok、Mistral。选一家，填上 key，点“检查 key”可以读取它的全部模型。各家的 key 分开保存，随时可以切换。
+
+- API 和聊天会员（Claude、ChatGPT 等）分开计费。
+- 其他兼容 OpenAI 格式的服务选“其他”，填接口地址和模型名称。有些服务不允许网页直接访问，会显示“连不上 AI 接口”。
 
 ## 安全
 
