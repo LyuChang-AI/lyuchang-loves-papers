@@ -8,18 +8,19 @@
 
   let all = [], picked = null, limit = 100, turn = 0; const off = {};
   const home = $('home'), sect = home.querySelector('.library'), tabs = el('div', { className: 'tabs2' });
-  const tabPapers = btn('我的论文', () => lib(false)), tabMarks = btn('高亮库', () => lib(true)); tabs.append(tabPapers, tabMarks); sect.querySelector('h2').replaceWith(tabs);
+  const tabPapers = btn('我的论文', () => lib(false)), tabMarks = btn('笔记和高亮', () => lib(true)); tabs.append(tabPapers, tabMarks); sect.querySelector('h2').replaceWith(tabs);
   const q = el('input', { type: 'search', id: 'libText', placeholder: '搜索高亮、笔记或论文标题' }); q.ariaLabel = '搜索高亮库';
   const smart = btn('按意思找', () => byMeaning(), 'needsAI', '让 AI 找意思相近的高亮，可以用中文找英文原文');
   const kinds = el('span', { className: 'acts' }), from = el('select', { id: 'libPaper' }), mine = el('input', { type: 'checkbox', id: 'libMine', checked: pref.get('libMine', '1') === '1' });
+  const noted = el('input', { type: 'checkbox', id: 'libNoted' });
   const count = el('p', { className: 'quiet', role: 'status' }), copyAll = btn('复制结果', () => copy(found().map(cite).join('\n\n'))), out = el('div');
   from.ariaLabel = '论文'; kinds.style.margin = 0;
-  sect.append(el('div', { id: 'lib' }, el('div', { className: 'find' }, q, smart), el('div', { className: 'filters' }, kinds, from, el('label', {}, mine, '只看我标的')), el('div', { className: 'bar2' }, count, copyAll), out));
+  sect.append(el('div', { id: 'lib' }, el('div', { className: 'find' }, q, smart), el('div', { className: 'filters' }, kinds, from, el('label', {}, mine, '只看我标的'), el('label', {}, noted, '只看有笔记的')), el('div', { className: 'bar2' }, count, copyAll), out));
 
   const flat = s => String(s || '').normalize('NFKC').toLowerCase();
   const words = () => flat(q.value).split(/\s+/).filter(Boolean);
   const cite = m => '“' + m.text + '”（' + m.paper.title + '，第 ' + m.page + ' 页）' + (m.note ? '\n笔记：' + m.note : '');
-  const allowed = m => !off[m.kind] && (!from.value || m.paper.id === from.value) && (!mine.checked || !m.auto);
+  const allowed = m => !off[m.kind] && (!from.value || m.paper.id === from.value) && (!mine.checked || !m.auto) && (!noted.checked || m.kind === 'note' || (m.note && !m.auto));
   function found() {
     if (picked) return picked.filter(allowed);
     const w = words(); return all.filter(m => allowed(m) && w.every(x => m.hay.includes(x)));
@@ -43,7 +44,8 @@
   }
   async function load() {
     const mineTurn = ++turn; if (!all.length) count.textContent = '正在载入…';
-    const lists = await Promise.all(papers.map(p => Store.list(p.id + '/marks').then(ms => ms.map(m => ({ ...m, paper: p, hay: flat(m.text + ' ' + (m.note || '') + ' ' + p.title) }))).catch(e => { console.warn(e); say('有一篇论文的高亮没有载入成功'); return []; }))); if (mineTurn !== turn) return;
+    const free = async p => ((await Store.list(p.id + '/ai')).find(a => a.id === 'my-notes')?.list || []).map(n => ({ id: n.id, text: n.text, page: n.page, at: n.at, kind: 'note', note: '' }));
+    const lists = await Promise.all(papers.map(p => Promise.all([Store.list(p.id + '/marks'), free(p)]).then(x => x.flat()).then(ms => ms.map(m => ({ ...m, paper: p, hay: flat(m.text + ' ' + (m.note || '') + ' ' + p.title) }))).catch(e => { console.warn(e); say('有一篇论文的高亮没有载入成功'); return []; }))); if (mineTurn !== turn) return;
     all = lists.flat().sort((a, b) => (b.at || 0) - (a.at || 0)); picked = null;
     const was = from.value, some = papers.filter(p => all.some(m => m.paper === p)); from.replaceChildren(new Option('全部论文', ''), ...some.map(p => new Option(p.title.length > 60 ? p.title.slice(0, 60) + '…' : p.title, p.id))); from.value = some.some(p => p.id === was) ? was : ''; draw();
   }
@@ -63,7 +65,7 @@
     smart.disabled = false;
   }
   const again = () => { picked = null; limit = 100; draw(); };
-  q.oninput = again; q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) again(); }; from.onchange = draw; mine.onchange = () => { pref.set('libMine', mine.checked ? '1' : '0'); draw(); };
-  $('copyBtn').after(btn('高亮库', () => { goHome(); lib(true); }, '', '在所有论文的高亮里搜索'));
+  q.oninput = again; q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) again(); }; from.onchange = noted.onchange = draw; mine.onchange = () => { pref.set('libMine', mine.checked ? '1' : '0'); draw(); };
+  $('copyBtn').after(btn('全部论文的笔记', () => { goHome(); lib(true); }, '', '在所有论文的高亮里搜索'));
   const before = drawHome; window.drawHome = () => { before(); if (home.classList.contains('lib')) load(); }; lib(false);
 })();
