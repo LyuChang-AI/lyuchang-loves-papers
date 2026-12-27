@@ -166,6 +166,7 @@
   [0, 1].forEach(i => tabs.children[i].addEventListener('click', () => { home.classList.remove('x-cmp', 'x-want'); tabs.children[i].ariaPressed = true; tabs.children[1 - i].ariaPressed = false; drawTabs(); })); drawTabs();
   $('lang').addEventListener('change', () => { if (home.classList.contains('x-cmp')) loadCells().then(drawCmp); });
   started.then(async () => { (await Store.list('want').catch(() => [])).forEach(w => wants.set(w.id, w)); drawTabs(); if (!R) drawHome(); });
+  window.reloadWants = async () => { wants.clear(); (await Store.list('want').catch(() => [])).forEach(w => wants.set(w.id, w)); drawTabs(); if (home.classList.contains('x-want')) drawWant(); };
 
   /* ---------- working without a connection ---------- */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname))) addEventListener('load', () => setTimeout(async () => {
