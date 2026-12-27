@@ -72,6 +72,7 @@ $('grip').onpointerdown = e => { e.preventDefault(); const g = e.target; g.setPo
 $('grip').onkeydown = e => { const d = { ArrowLeft: 24, ArrowRight: -24 }[e.key]; if (d) width(panel.offsetWidth + d); };
 
 const started = (async () => {
+  if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r, { once: true })); // the scripts after this one add to the home screen and the reader
   try { await Store.start(); papers = await Store.list(''); } catch (e) { console.warn(e); homeMsg('已保存的论文没有载入成功。请刷新页面重试。'); }
   drawHome();
 })();
