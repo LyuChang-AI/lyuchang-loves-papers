@@ -116,7 +116,7 @@ function locate(quote, n) { // a quote -> {page, from, to}; tolerates a changed 
   }
   return null;
 }
-const paperText = () => R.pages.map(p => `=== Page ${p.n} ===\n${p.text}`).join('\n');
+const paperText = () => { const n = R.refs.map(r => r.page), a = Math.min(...n), z = Math.max(...n); return R.pages.map(p => `=== Page ${p.n} ===\n${p.n > a && p.n < z ? '[reference list, left out]' : p.text}`).join('\n'); };
 
 /* ---------- moving around ---------- */
 function setPage(n) { if (!R) return; const changed = R.page !== n; R.page = n; if (document.activeElement !== $('pageNo')) $('pageNo').value = n; if (changed) document.dispatchEvent(new Event('pagechange')); }
