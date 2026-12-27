@@ -92,7 +92,7 @@
   /* ---------- the way back after a jump ---------- */
   let trail = [], quiet = true, backT; const backB = ib('back', '', () => comeBack(), '回到跳转前的位置（R）'); backB.id = 'backBtn'; backB.hidden = true; stage.append(backB);
   function remember(from) { if (!R || quiet) return; const to = pdfEl.scrollTop, pageAt = y => R.pages.findLast(p => p.node.offsetTop <= y + pdfEl.clientHeight * .4) || R.pages[0], a = pageAt(from), b = pageAt(to); if (Math.abs(a.n - b.n) < 2) return; trail.push({ n: a.n, y: (from - a.node.offsetTop) / a.node.offsetHeight }); if (trail.length > 20) trail.shift(); offer(); }
-  function offer() { const t = trail.at(-1); backB.hidden = !t; if (!t) return; backB.textContent = '回到第 ' + t.n + ' 页'; clearTimeout(backT); backT = setTimeout(() => backB.hidden = true, 20000); }
+  function offer() { const t = trail.at(-1); backB.hidden = !t; if (!t) return; backB.textContent = '回到第 ' + t.n + ' 页'; clearTimeout(backT); backT = setTimeout(() => backB.hidden = true, 90000); }
   function comeBack() { const t = trail.pop(); if (!t || !R) return; const p = R.pages[t.n - 1].node; pdfEl.scrollTop = p.offsetTop + t.y * p.offsetHeight; backB.hidden = true; }
   const goOld = goPage; window.goPage = (n, y) => { const from = pdfEl.scrollTop; goOld(n, y); remember(from); };
 
