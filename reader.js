@@ -166,8 +166,8 @@ function selectionPop() {
   const at = { left: b.left + last.x * b.width, right: b.left + (last.x + last.w) * b.width, top: b.top + f.y * b.height, bottom: b.top + (last.y + last.h) * b.height };
   const done = fn => () => { hidePop(); getSelection().removeAllRanges(); fn(); };
   showPop([el('div', { className: 'acts' },
-    btn('讲解', done(() => explainText(sel)), 'main needsAI'), btn('翻译', done(() => translateText(sel)), 'needsAI'), btn('提问', done(() => attach({ quote: sel.text, page: sel.page })), 'needsAI'),
-    ...swatches('', k => done(() => addMark({ kind: k, text: sel.text, page: sel.page, rects: sel.rects }))()),
+    btn('讲解', done(() => explainText(sel)), 'main needsAI'), btn('翻译', done(() => translateText(sel)), 'needsAI'), btn('提问', done(() => attach({ quote: sel.text, page: sel.page })), 'needsAI'), btn('写笔记', () => { getSelection().removeAllRanges(); noteOn({ text: sel.text, page: sel.page, rects: sel.rects }, at); }),
+    ...swatches('', k => done(() => { pref.set('kind', k); addMark({ kind: k, text: sel.text, page: sel.page, rects: sel.rects }); })()),
     btn('复制', () => { navigator.clipboard.writeText(sel.text).then(() => say('已复制'), () => say('浏览器阻止了复制')); hidePop(); }))], at);
 }
 let selT; const later = () => { clearTimeout(selT); selT = setTimeout(selectionPop, 60); };
@@ -194,9 +194,13 @@ async function goMark(m) {
   if (!q) { await shown(p); q = boxesOf(m, p)[0]; if (q) goPage(m.page, q.y); }
   await shown(p); p.node.querySelectorAll(`[data-id="${m.id}"]`).forEach(n => { n.classList.add('sel'); setTimeout(() => n.classList.remove('sel'), 1600); });
 }
-function markPop(m, at) {
-  const note = el('textarea', { value: m.note || '', placeholder: '添加笔记', rows: 2 }); note.ariaLabel = '笔记'; note.onchange = () => { m.note = note.value.trim(); saveMark(m); };
-  showPop([el('div', { className: 'acts' }, ...swatches(m.kind, k => { m.kind = k; m.auto = false; saveMark(m); hidePop(); }), btn('讲解', () => { hidePop(); explainText({ text: m.text, page: m.page }); }, 'needsAI'), btn('删除', () => { dropMark(m); hidePop(); })), note], at, { stay: true });
+const noteOn = (m, at) => markPop(addMark({ kind: KINDS[pref.get('kind')] ? pref.get('kind') : 'idea', ...m }), at, true); // highlight, then write beside it
+function keepNote(box, save) { // saves while typing, so closing the window loses nothing
+  let t = 0; const put = () => { clearTimeout(t); t = 0; save(box.value.trim()); }; box.oninput = () => { clearTimeout(t); t = setTimeout(put, 400); }; box.onblur = () => t && put(); return put;
+}
+function markPop(m, at, write) {
+  const note = el('textarea', { value: m.note || '', placeholder: '添加笔记', rows: 2 }); note.ariaLabel = '笔记'; note.rows = write ? 4 : 2; keepNote(note, v => { if (v === (m.note || '')) return; m.note = v; m.auto = false; saveMark(m); });
+  showPop([el('div', { className: 'acts' }, ...swatches(m.kind, k => { m.kind = k; m.auto = false; saveMark(m); hidePop(); }), btn('讲解', () => { hidePop(); explainText({ text: m.text, page: m.page }); }, 'needsAI'), btn('删除', () => { dropMark(m); hidePop(); })), note, write ? el('div', { className: 'acts' }, btn('完成', hidePop, 'main'), el('span', { className: 'quiet', textContent: '边写边保存' })) : null].filter(Boolean), at, { stay: true }); if (write) note.focus();
 }
 
 /* ---------- clicks on the page: highlights, then citations ---------- */
