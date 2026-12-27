@@ -79,8 +79,8 @@ async function ask(input, o = {}) {
         if (i === turns.length - 1) parts.push(...pics.map(p => ({ type: 'image', source: { type: 'base64', media_type: p.slice(5, p.indexOf(';')), data: p.slice(p.indexOf(',') + 1) } })));
         return { role: t.role, content: parts };
       });
-      const body = { model: c.model, max_tokens: 32000, stream: true, messages }; if (o.effort) body.output_config = { effort: o.effort }; if (o.webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
-      const res = await post('https://api.anthropic.com/v1/messages', claudeHead(c.key), body, o.signal);
+      const body = { model: c.model, max_tokens: 32000, stream: true, messages }; const instant = o.instant && !refused.has('instant' + c.model); if (instant) body.thinking = { type: 'disabled' }; else if (o.effort) body.output_config = { effort: o.effort }; if (o.webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+      const go = () => post('https://api.anthropic.com/v1/messages', claudeHead(c.key), body, o.signal), res = await go().catch(e => { if (!instant || e.code !== 'api_error') throw e; refused.add('instant' + c.model); delete body.thinking; body.output_config = { effort: 'low' }; return go(); }); // translation starts at once, without thinking first
       const found = [];
       for await (const e of events(res)) {
         if (e.type === 'message_start') { const u = e.message?.usage || {}; used = [(u.input_tokens || 0) + (u.cache_read_input_tokens || 0) * .1 + (u.cache_creation_input_tokens || 0) * 1.25, 0]; }
