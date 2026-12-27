@@ -240,7 +240,7 @@ function findRefs(r) {
     for (const l of body) { const m = l.t.match(re), prev = out.at(-1)?.n ?? 0; if (m && +m[1] > prev && +m[1] <= prev + 3) push(+m[1], l, m[2]); else if (!/^\d{1,4}$/.test(l.t)) add(l.t); }
   } else {
     r.refStyle = 'author';
-    for (const l of body) { const o = out.at(-1); if (/^\d{1,4}$/.test(l.t)) continue; if (!o || (/^\p{Lu}[\p{L}'’. -]+,?\s/u.test(l.t) && /(?:[.)\]]|\d|https?:\S+)$/.test(o.text) && /(19|20)\d\d/.test(o.text) && o.text.length > 50)) push(null, l, l.t); else add(l.t); }
+    for (const l of body) { const o = out.at(-1); if (/^\d{1,4}$/.test(l.t)) continue; if (!o || (/^\p{Lu}[\p{L}'’. -]+,?\s/u.test(l.t) && /(?:[.)\]]|\d|https?:\S+)$/.test(o.text) && /(19|20|l9)\d\d/.test(o.text) && o.text.length > 50)) push(null, l, l.t); else add(l.t); }
   }
   out.forEach((o, i) => { o.id = o.n ?? i + 1; o.text = o.text.replace(/\s+/g, ' ').slice(0, 900); });
   if (r.refStyle === 'number') {
