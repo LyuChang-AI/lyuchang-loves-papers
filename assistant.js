@@ -176,7 +176,7 @@ function drawMarks() {
   const list = all.filter(m => !hide[m.kind]).sort((a, b) => a.page - b.page || (a.rects?.[0].y ?? a.pos ?? 0) - (b.rects?.[0].y ?? b.pos ?? 0));
   if (document.activeElement?.closest('#markList')) return;
   $('markList').replaceChildren(...list.map(m => {
-    const q = el('q', { textContent: m.text, dir: 'auto', tabIndex: 0, onclick: () => goMark(m), onkeydown: e => e.key === 'Enter' && goMark(m) }), note = el('textarea', { value: m.note || '', placeholder: '添加笔记', rows: 1, dir: 'auto' }); note.ariaLabel = '笔记'; note.onchange = () => { m.note = note.value.trim(); Store.set(R.paper.id + '/marks', m.id, { ...m, box: undefined }); };
+    const q = el('q', { textContent: m.text, dir: 'auto', tabIndex: 0, onclick: () => goMark(m), onkeydown: e => e.key === 'Enter' && goMark(m) }), note = el('textarea', { value: m.note || '', placeholder: '添加笔记', rows: 1, dir: 'auto' }); note.ariaLabel = '笔记'; keepNote(note, v => { m.note = v; m.auto = false; Store.set(R.paper.id + '/marks', m.id, { ...m, box: undefined }); });
     const d = el('div', { className: 'mk' }, q, ' ', btn(`第 ${m.page} 页`, () => goMark(m), 'pg'), note, el('div', { className: 'acts' }, btn('讲解', () => explainText(m), 'needsAI'), btn('删除', () => dropMark(m)))); d.dataset.k = m.kind; return d;
   }));
   if (!all.length) $('markList').replaceChildren(el('p', { className: 'quiet', textContent: '还没有标注。在论文中选中文字并点一个颜色，或点“自动标出重点”找出重点。' }));
@@ -208,6 +208,8 @@ why: under 20 words in ${LANGS[lang]}, saying why it matters.`, { signal: ctl.si
 };
 function notesText() {
   const L = [`# ${R.paper.title}`, '']; const g = R.ai.get(`guide-${lang}-${level}`) || [...R.ai].find(([k]) => k.startsWith('guide-'))?.[1]; if (g) L.push('## 全文导读', '', g.text, '');
+  const mine = R.ai.get('my-notes')?.list || []; if (mine.length) { L.push('## 我的笔记', ''); mine.forEach(n => L.push(`- （第 ${n.page} 页）${n.text.replace(/\n/g, '\n  ')}`, '')); }
+  const figs = [...R.ai].filter(([k, v]) => k.startsWith('fig-') && k.endsWith('-' + lang) && v.text); if (figs.length) { L.push('## 图表解读', ''); figs.forEach(([, v]) => L.push('### ' + v.name, '', v.text, '')); }
   const marks = [...R.marks.values()].sort((a, b) => a.page - b.page); if (marks.length) { L.push('## 标注', ''); marks.forEach(m => L.push(`- **${KINDS[m.kind]}**（第 ${m.page} 页）：“${m.text}”${m.note ? '\n\n  ' + m.note.replace(/\n/g, '\n  ') : ''}`, '')); }
   if (R.turns.length) { L.push('## 问答', ''); R.turns.forEach(t => L.push(t.role === 'user' ? `**${t.text}**${t.quote ? `\n\n> ${t.quote}` : ''}${t.page ? `（第 ${t.page} 页）` : ''}` : t.text, '')); } return L.join('\n');
 }
