@@ -7,22 +7,35 @@
     + '#cmp .pick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}#cmp .pick button{border-radius:99px;font-size:14px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;border:1px solid var(--line);color:var(--soft)}#cmp .pick button[aria-pressed=true]{background:var(--tint);border-color:var(--pen);color:var(--pen);font-weight:600}#cmp h3{font-size:15px;margin:0}#cmp form{display:flex;gap:8px;max-width:520px;margin:0 0 14px}#cmp form button{flex:none}'
     + '#cmp .tablebox{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:12px;margin-top:14px}#cmp table{border-collapse:separate;border-spacing:0;font-size:14.5px;line-height:1.55}#cmp th,#cmp td{text-align:start;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line);min-width:220px;max-width:340px;background:var(--bg)}#cmp thead th{position:sticky;top:0;z-index:2;background:var(--field)}#cmp tbody th{position:sticky;left:0;z-index:1;min-width:170px;max-width:210px;font-weight:600;border-right:1px solid var(--line)}#cmp thead th:first-child{left:0;z-index:3;min-width:170px}#cmp tbody th button{background:none;padding:0;text-align:start;font-weight:600;font-size:14.5px;min-height:0}#cmp td.none{color:var(--soft)}@media(max-width:700px){#cmp tbody th,#cmp thead th:first-child{min-width:120px;max-width:120px}}'
     + '.lit{margin-top:8px;padding:10px 12px;background:var(--field);border-radius:10px;font-size:14.5px;line-height:1.55}.lit p{margin:0 0 6px!important}.lit .abs{max-height:190px;overflow:auto}.lit .meta{color:var(--soft);font-size:13.5px}#want .lit{background:none;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 12px;max-width:860px}#want .lit b{font-size:16px}'
-    + '#cites{display:grid;gap:4px;width:min(440px,calc(100vw - 40px));padding:6px}#cites div{display:flex;gap:10px;align-items:start;border-bottom:1px solid var(--line);padding:9px 0}#cites span{flex:1;font-size:14px;line-height:1.5;overflow-wrap:anywhere;user-select:text}#cites b{flex:none;width:66px;font-size:14px}#cites button{flex:none;font-size:13.5px;min-height:30px}#cites form{display:flex;gap:8px;padding:8px 0}';
+    + '#cites{display:grid;gap:4px;width:min(440px,calc(100vw - 40px));padding:6px}#cites div{display:flex;gap:10px;align-items:start;border-bottom:1px solid var(--line);padding:9px 0}#cites span{flex:1;font-size:14px;line-height:1.5;overflow-wrap:anywhere;user-select:text}#cites b{flex:none;width:66px;font-size:14px}#cites button{flex:none;font-size:13.5px;min-height:30px}#cites form{display:flex;gap:8px;padding:8px 0}'
+    + '@media(min-width:621px) and (max-width:940px){#findBtn,#snipBtn{font-size:0!important;gap:0!important}}';
   document.head.append(el('style', { textContent: css }));
   const home = $('home'), sect = home.querySelector('.library'), link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
   const tidy = s => { const d = new DOMParser().parseFromString(String(s ?? '').replace(/&amp;amp;|&Amp;/g, '&amp;'), 'text/html').body.textContent; return d.replace(/\s+/g, ' ').trim(); };
   const DOI = /\b10\.\d{4,9}\/[^\s"<>]+/i, ARXIV = /(?:arxiv\.org\/(?:abs|pdf|html)\/|arxiv[:.\s]\s*)(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})/i, cleanDoi = s => s.replace(/[.,;:)\]]+$/, '').replace(/(?:v\d+)?(?:\.full)?(?:\.pdf)?$/i, '').toLowerCase();
-  const get = async (url, accept) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(url, { signal: c.signal, headers: accept ? { accept } : {} }); if (!r.ok) throw r.status; return accept && !/json/.test(accept) ? new TextDecoder().decode(await r.arrayBuffer()) : await r.json(); } finally { clearTimeout(t); } };
+  const fetchOnce = async (url, accept) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(url, { signal: c.signal, headers: accept ? { accept } : {} }); if (!r.ok) throw r.status; return accept && !/json/.test(accept) ? new TextDecoder().decode(await r.arrayBuffer()) : await r.json(); } finally { clearTimeout(t); } };
+  /* Crossref allows about one search a second, so its requests wait their turn; a refused one is tried again. */
+  let line1 = Promise.resolve(); const wait = ms => new Promise(r => setTimeout(r, ms));
+  function get(url, accept) {
+    if (!/crossref|doi\.org\//.test(url) || /openalex/.test(url)) return fetchOnce(url, accept);
+    const run = line1.then(async () => { for (let n = 0; ; n++) try { return await fetchOnce(url, accept); } catch (e) { if (n > 1 || (typeof e === 'number' && e !== 429 && e < 500)) throw e; await wait(1500 + n * 2500); } });
+    line1 = run.catch(() => {}).then(() => wait(/works\?/.test(url) ? 1000 : 250)); return run;
+  }
 
   /* ---------- looking a work up ---------- */
   const year = m => (m.issued || m.published || {})['date-parts']?.[0]?.[0] || null;
   const card = m => ({ doi: (m.DOI || '').toLowerCase(), title: tidy([].concat(m.title || '')[0]), by: (m.author || []).slice(0, 30).map(a => tidy(a.family || a.literal || a.name)).filter(Boolean), year: year(m), where: tidy([].concat(m['container-title'] || '')[0] || m.publisher), cited: m['is-referenced-by-count'] ?? null });
   const byDoi = async doi => /^10\.48550\//i.test(doi) ? card(await get('https://doi.org/' + doi, 'application/vnd.citationstyles.csl+json')) : card((await get('https://api.crossref.org/works/' + encodeURIComponent(doi))).message);
   const same = (title, text) => { const a = letters(title), b = letters(text); return a.length > 11 && (b.includes(a) || (a.length > 40 && b.includes(a.slice(0, 40)))); };
+  function fits(w, text) { // is this found work really the one in the reference? Its first author must open the line and its title must follow
+    const all = letters(text), who = w.by[0] ? all.indexOf(letters(w.by[0])) : 0, a = letters(w.title), at = all.indexOf(a.length > 40 ? a.slice(0, 40) : a); if (who < 0 || who > 24 || a.length < 9) return false; if (at >= 0 && at < 260) return true;
+    const near = text.slice(0, 420).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], key = (w.title.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(x => x.length > 3), hit = key.filter(k => near.some(t => t.slice(0, 6) === k.slice(0, 6))).length; return key.length > 2 && hit / key.length >= .85 && years(text).includes(w.year);
+  }
+  const years = s => (s.replace(/\b[lI](9\d\d)\b/g, '1$1').match(/\b(?:19|20)\d\d/g) || []).slice(0, 2).map(Number);
   async function lookup(text) { // a line of a reference list -> the work, or null when it is not certain
-    const ax = text.match(ARXIV), d = text.match(DOI); for (const doi of [d && cleanDoi(d[0]), ax && '10.48550/arxiv.' + ax[1]]) if (doi) try { const w = await byDoi(doi); if (w.title) return w; } catch (e) { if (typeof e !== 'number') throw e; }
-    const j = await get('https://api.crossref.org/works?rows=3&select=DOI,title,author,issued,container-title,publisher,is-referenced-by-count&query.bibliographic=' + encodeURIComponent(text.slice(0, 380)));
-    const y = (text.match(/\b(?:19|20)\d\d\b/g) || []).map(Number); return (j.message.items || []).map(card).filter(w => same(w.title, text)).sort((a, b) => (y.includes(b.year) ? 1 : 0) - (y.includes(a.year) ? 1 : 0) || b.title.length - a.title.length)[0] || null;
+    const ax = text.match(ARXIV), d = text.match(DOI); for (const doi of [d && cleanDoi(d[0]), ax && '10.48550/arxiv.' + ax[1]]) if (doi) try { const w = await byDoi(doi); if (w.title && fits(w, text)) return w; } catch (e) { if (typeof e !== 'number') throw e; }
+    const j = await get('https://api.crossref.org/works?rows=3&select=DOI,title,author,issued,container-title,publisher,is-referenced-by-count&query.bibliographic=' + encodeURIComponent(text.slice(0, 260)));
+    const y = years(text); return (j.message.items || []).map(card).filter(w => fits(w, text)).sort((a, b) => (y.includes(b.year) ? 1 : 0) - (y.includes(a.year) ? 1 : 0) || b.title.length - a.title.length)[0] || null;
   }
   async function detail(w) { // abstract, citations and free copies
     try {
@@ -41,7 +54,7 @@
     a.lastChild.style.cssText = 'align-self:center;font-size:14px;margin-left:6px'; d.append(a); return d;
   }
   const refOld = refCard; window.refCard = (ref, inPop) => {
-    const d = refOld(ref, inPop), box = el('div'), id = 'lit-' + ref.id, r = R, acts = d.querySelector('.acts'); acts.after(box);
+    const d = refOld(ref, inPop), box = el('div'), id = 'work-' + ref.id, r = R, acts = d.querySelector('.acts'); acts.after(box);
     const show = w => { const c = workCard(w); c.addEventListener('kept', () => Store.set(r.paper.id + '/ai', id, { work: w })); box.replaceChildren(c); }, load = async () => {
       if (r.ai.get(id)?.work) return show(r.ai.get(id).work); box.replaceChildren(el('p', { className: 'quiet', textContent: '正在查摘要…' }));
       try { const w = await lookup(ref.text); if (R !== r) return; if (!w) return box.replaceChildren(el('p', { className: 'quiet', textContent: '公开数据库里没有找到能对上的文献。' })); await detail(w); if (R !== r) return; r.ai.set(id, { work: w }); if (!w.missed) Store.set(r.paper.id + '/ai', id, { work: w }); show(w); if (inPop) fitPop(); } catch (e) { console.warn('lookup', e); box.replaceChildren(el('p', { className: 'quiet' }, '没有连上文献数据库。', btn('重试', load))); }
@@ -90,7 +103,8 @@
 
   /* ---------- citing ---------- */
   const STYLES = [['APA', 'apa'], ['GB/T 7714', 'china-national-standard-gb-t-7714-2015-numeric'], ['MLA', 'modern-language-association'], ['Chicago', 'chicago-author-date']];
-  const styled = (doi, s) => get('https://doi.org/' + doi, 'text/x-bibliography; style=' + s).then(t => tidy(t).replace(/^\[1\]\s*/, '')), bib = doi => get('https://doi.org/' + doi, 'application/x-bibtex').then(t => t.replace(/&amp;amp;|&amp;/gi, '\\&').trim());
+  const made = new Map(), styled = (doi, s) => { const k = doi + s; if (!made.has(k)) { const t = fetchStyle(doi, s); made.set(k, t); t.catch(() => made.delete(k)); } return made.get(k); };
+  const fetchStyle = (doi, s) => get('https://doi.org/' + doi, 'text/x-bibliography; style=' + s).then(t => tidy(t).replace(/^\[1\]\s*/, '')), bib = doi => get('https://doi.org/' + doi, 'application/x-bibtex').then(t => t.replace(/&amp;amp;|&amp;/gi, '\\&').trim());
   window.citePaper = async (p, at) => {
     const out = el('div', { id: 'cites' }), b = at.getBoundingClientRect(), r = R, open = () => showPop([out], b, { stay: true }); out.append(el('p', { className: 'quiet', textContent: '正在查找引用信息…' })); open();
     const ask = why => { const i = el('input', { placeholder: '10.…/…' }), f = el('form', {}, i, el('button', { textContent: '查找' })); i.ariaLabel = 'DOI'; f.onsubmit = async e => { e.preventDefault(); const d = i.value.match(DOI); if (!d) return say('这不是 DOI'); try { await identify(r, d[0]); fill(); } catch { say('没有找到这个 DOI'); } }; out.replaceChildren(el('p', { className: 'quiet', textContent: why }), f); open(); };
