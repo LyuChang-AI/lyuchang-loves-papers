@@ -4,7 +4,7 @@
   const core = s => bare(s).replace(/conference|symposium/g, '');
   let on = false, sort = 'n', kind = '', db = null, dates = null, busy = null, note = ''; const open = new Set(), sid = u => u.split('/').pop(), get = async u => { const r = await fetch(u); if (!r.ok) throw r.status; return r.json(); };
   const OTHER = /arxiv|preprint|报告|证词|简报|，书|ebooks?\b|handbook|zenodo|discovery|repository/i, allowed = () => pref.get('meta', '1') === '1';
-  const load = async () => { db ??= await idb.get('files', 'venues').catch(() => null) || { at: 0, of: {}, S: {}, asked: {} }; };
+  const load = async () => { db ??= await idb.get('files', 'venues').catch(() => null) || { at: 0, of: {}, S: {}, }; db.tried ??= {}; };
   function works() { // reading list first, then shelf papers that are not on it
     const l = window.wantAll().map(w => ({ w, t: w.title, doi: (w.doi || '').toLowerCase(), where: w.where || '', must: !!w.must })); for (const p of papers) if (!window.wantOf(p)) l.push({ p, t: p.title, doi: (p.meta?.doi || '').toLowerCase(), where: p.meta?.where || Metrics.all.get(p.id)?.venue || '', must: false, rank: Metrics.all.get(p.id)?.rank }); return l;
   }
@@ -12,7 +12,7 @@
     await load(); const old = Date.now() - db.at > KEEP, need = [...new Set(works().map(x => x.doi).filter(d => d && (old || !(d in db.of))))]; if (!allowed()) return;
     for (let i = 0; i < need.length; i += 25) { const part = need.slice(i, i + 25), j = await get(API + 'works?per-page=50&select=doi,primary_location,locations&filter=doi:' + part.map(encodeURIComponent).join('|')); for (const w of j.results || []) { const s = [w.primary_location, ...(w.locations || [])].map(l => l?.source).filter(Boolean), a = s.find(x => /journal|conference/.test(x.type)); db.of[(w.doi || '').replace('https://doi.org/', '').toLowerCase()] = a ? [sid(a.id), a.display_name] : 0; } part.forEach(d => db.of[d] ??= 0); }
     const take = s => db.S[sid(s.id)] = { n: s.display_name, t: s.type, c: s.summary_stats?.['2yr_mean_citedness'] || 0, h: s.summary_stats?.h_index || 0, i: s.issn_l || '' }, ids = [...new Set(Object.values(db.of).filter(Boolean).map(x => x[0]))].filter(i => old || !db.S[i]), PICK = 'sources?per-page=50&select=id,display_name,type,summary_stats,issn_l&'; for (let i = 0; i < ids.length; i += 50) (await get(API + PICK + 'filter=ids.openalex:' + ids.slice(i, i + 50).join('|'))).results.forEach(take);
-    for (const r of rows().filter(r => !r.s && r.full && !db.asked[r.key])) { db.asked[r.key] = 1; const s = (await get(API + PICK.replace('50', '5') + 'search=' + encodeURIComponent(r.full.replace(/^(?:ACM|IEEE|International)\s+/, '')))).results.find(s => /journal|conference/.test(s.type) && core(s.display_name) === core(r.full)); if (s) take(s); }
+    for (const r of rows().filter(r => !r.s && r.full && !db.tried[r.key])) { db.tried[r.key] = 1; const s = (await get(API + PICK.replace('50', '5') + 'search=' + encodeURIComponent(r.full.replace(/^(?:(?:The|Annual|ACM|IEEE|International|Proceedings of)\s+)*(?:(?:Conference|Symposium) on\s+)?/i, '')))).results.find(s => /journal|conference/.test(s.type) && core(s.display_name) === core(r.full)); if (s) take(s); }
     if (old || need.length || ids.length) db.at = old ? Date.now() : db.at || Date.now(); await idb.set('files', 'venues', db);
   }
   async function deadlines() { // from the CCFDDL site, at most once a day
