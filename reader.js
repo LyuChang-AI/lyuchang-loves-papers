@@ -34,7 +34,7 @@ async function openDoc(doc, paper) {
 }
 function closeDoc() { if (!R) return; R.io?.disconnect(); R.pages.forEach(wipe); R.doc.destroy(); R = null; $('tocBtn').hidden = true; hidePop(); closeFind(); snipMode(false); }
 
-const fitScale = () => { const w = Math.max(...R.pages.map(p => p.w)); return Math.max(.3, Math.min(2.2, (pdfEl.clientWidth - (innerWidth < 860 ? 18 : 32)) / w)); };
+const fitScale = () => { const w = Math.max(...R.pages.map(p => p.w)); return Math.max(.3, Math.min(2.2, (pdfEl.clientWidth - (innerWidth < 860 ? 18 : 32) - (pdfEl.classList.contains('side') ? 14 : 0)) / (pdfEl.classList.contains('side') ? 2 : 1) / w)); };
 function layout() {
   for (const p of R.pages) { p.node.style.width = p.w * R.scale + 'px'; p.node.style.height = p.h * R.scale + 'px'; p.node.style.setProperty('--scale-factor', R.scale * CSS); }
   $('zoomFit').textContent = Math.round(R.scale * 100) + '%';
