@@ -89,7 +89,7 @@
 
   /* ---------- details of the open paper ---------- */
   const auto = el('input', { type: 'checkbox', id: 'setMeta', checked: pref.get('meta', '1') === '1' }); auto.onchange = () => pref.set('meta', auto.checked ? '1' : '0');
-  $('setErr').before(el('p', { className: 'check' }, auto, el('label', { htmlFor: 'setMeta', textContent: '自动补全论文的作者、年份和期刊（把题目或 DOI 发给 Crossref 查询）' })));
+  $('setErr').before(el('p', { className: 'check' }, auto, el('label', { htmlFor: 'setMeta', textContent: '自动查询论文的作者、期刊和学术指标（把题目或 DOI 发给 Crossref 和 OpenAlex）' })));
   async function identify(r, doi) {
     const p = r.paper, first = r.pages.slice(0, 2).map(x => x.text).join('\n'), head = first.slice(0, 6000); let w = null;
     if (doi) w = await byDoi(cleanDoi(doi)); else {

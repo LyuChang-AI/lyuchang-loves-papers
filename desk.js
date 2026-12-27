@@ -14,7 +14,7 @@
   }
 
   /* ---------- the shelf ---------- */
-  const SORT = { opened: ['最近打开', (a, b) => (b.opened || 0) - (a.opened || 0)], added: ['最近加入', (a, b) => (b.added || 0) - (a.added || 0)], title: ['题目', (a, b) => a.title.localeCompare(b.title)], year: ['年份，新的在前', (a, b) => (b.meta?.year || 0) - (a.meta?.year || 0)], prog: ['进度，快读完的在前', (a, b) => (b.page || 1) / b.pages - (a.page || 1) / a.pages] };
+  const SORT = { opened: ['最近打开', (a, b) => (b.opened || 0) - (a.opened || 0)], added: ['最近加入', (a, b) => (b.added || 0) - (a.added || 0)], title: ['题目', (a, b) => a.title.localeCompare(b.title)], year: ['年份，新的在前', (a, b) => (b.meta?.year || 0) - (a.meta?.year || 0)], rel: ['和吕畅研究的相关度', (a, b) => (b.rel || 0) - (a.rel || 0)], cited: ['被引次数', (a, b) => (b.m?.c || 0) - (a.m?.c || 0)], prog: ['进度，快读完的在前', (a, b) => (b.page || 1) / b.pages - (a.page || 1) / a.pages] };
   let order = SORT[pref.get('sort')] ? pref.get('sort') : 'opened', rows = pref.get('rows', '0') === '1', tag = ''; const pick = el('select', { ariaLabel: '排序' }, ...Object.entries(SORT).map(([k, [t]]) => new Option(t, k))); pick.value = order; pick.onchange = () => { order = pick.value; pref.set('sort', order); drawHome(); };
   const view1 = btn('', () => { rows = !rows; pref.set('rows', rows ? '1' : '0'); drawHome(); }), tagBar = el('div', { id: 'tagBar' }), shelf = $('shelfBar'); shelf.lastElementChild.before(pick, view1); shelf.after(tagBar);
   const tagsNow = () => { const m = new Map(); papers.forEach(p => (p.tags || []).forEach(t => m.set(t, (m.get(t) || 0) + 1))); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }, hue = t => [...t].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 360, 7);
