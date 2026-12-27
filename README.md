@@ -4,10 +4,10 @@
 
 ## 放到 GitHub Pages
 
-1. 在 GitHub 新建一个仓库，例如 `margin`，选 **Public**（免费账户的 Pages 需要公开仓库）。
+1. 在 GitHub 新建一个仓库，例如 `lyuchang-loves-papers`，选 **Public**（免费账户的 Pages 需要公开仓库）。
 2. 点 **uploading an existing file**，把这个文件夹**里面**的所有文件和 `lib` 文件夹一起拖进去，点 **Commit changes**。`index.html` 必须在仓库最外层。
 3. 打开 **Settings → Pages**，Source 选 **Deploy from a branch**，Branch 选 **main** 和 **/ (root)**，点 **Save**。
-4. 几分钟后打开 `https://你的用户名.github.io/margin/`。
+4. 几分钟后打开 `https://你的用户名.github.io/lyuchang-loves-papers/`。
 
 ## 第一次使用
 
