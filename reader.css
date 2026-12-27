@@ -73,7 +73,7 @@ textarea{resize:vertical;line-height:1.45}
 .finds i{background:#ffb13d}.finds i.now{background:#ff7a1a;opacity:.9}
 [data-k=idea]{--k:var(--idea)}[data-k=method]{--k:var(--method)}[data-k=result]{--k:var(--result)}[data-k=limit]{--k:var(--limit)}
 .marks i{background:var(--k)}
-.textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;transform-origin:0 0;z-index:1}
+.textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;transform-origin:0 0;z-index:1}
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0;min-width:auto}
 .textLayer ::selection{background:#1b3fd155}.textLayer br::selection,.endOfContent::selection{background:transparent}
 .endOfContent{position:absolute;inset:100% 0 0;z-index:-1;cursor:default;user-select:none;-webkit-user-select:none}.endOfContent.on{top:0}
