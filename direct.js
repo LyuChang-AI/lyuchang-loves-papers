@@ -38,7 +38,7 @@ async function ask(input, o = {}) {
         if (i === turns.length - 1) parts.push(...pics.map(p => ({ type: 'image', source: { type: 'base64', media_type: p.slice(5, p.indexOf(';')), data: p.slice(p.indexOf(',') + 1) } })));
         return { role: t.role, content: parts };
       });
-      const body = { model: c.model, max_tokens: 32000, stream: true, messages }; if (o.webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+      const body = { model: c.model, max_tokens: 32000, stream: true, messages }; if (o.effort && !c.model.includes('haiku')) body.output_config = { effort: o.effort }; if (o.webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
       const res = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': c.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' }, body, o.signal);
       const found = [];
       for await (const e of events(res)) {
