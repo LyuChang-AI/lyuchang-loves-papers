@@ -7,6 +7,6 @@ self.addEventListener('fetch', e => {
   const key = q.mode === 'navigate' ? here : q.url;
   e.respondWith((async () => {
     const c = await caches.open(NAME), old = await c.match(key); if (old && /\/lib\//.test(q.url)) return old;
-    try { const r = await fetch(q); if (r.ok && r.status === 200) c.put(key, r.clone()); return r; } catch (x) { if (old) return old; throw x; }
+    try { const r = await fetch(q.mode === 'navigate' ? new Request(q.url, { cache: 'no-cache', credentials: 'same-origin' }) : q); if (r.ok && r.status === 200) c.put(key, r.clone()); return r; } catch (x) { if (old) return old; throw x; }
   })());
 });
