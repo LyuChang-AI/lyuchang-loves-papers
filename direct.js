@@ -1,13 +1,39 @@
 /* Standalone version: answers come straight from an AI service, with the reader's own API key.
    The key is kept in this browser only and is sent only to the service chosen in Settings.
    Never write a key into any file of this site: everything in a public repository can be read by anyone. */
+/* One entry per service. m: [model, note, reads pictures]. low: what keeps a simple job (translation, highlighting) quick and cheap there. */
+const NO_THINK = { thinking: { type: 'disabled' } }, LOW = { reasoning_effort: 'low' };
+const SERVICES = {
+  claude: { name: 'Claude', get: 'https://platform.claude.com/settings/keys', url: 'https://api.anthropic.com/v1', m: [['claude-haiku-5-5', '便宜', 1], ['claude-sonnet-5-6', '更细致', 1], ['claude-opus-5-6', '最强，最贵', 1]] },
+  openai: { name: 'OpenAI', get: 'https://platform.openai.com/api-keys', url: 'https://api.openai.com/v1', low: LOW, m: [['gpt-6-luna', '便宜', 1], ['gpt-6-sol', '更强', 1], ['gpt-6-astra', '最强，最贵', 1]] },
+  gemini: { name: 'Gemini', get: 'https://aistudio.google.com/apikey', url: 'https://generativelanguage.googleapis.com/v1beta/openai', low: LOW, m: [['gemini-3.1-flash-lite', '便宜', 1], ['gemini-3.8-flash', '更强', 1]] },
+  deepseek: { name: 'DeepSeek', get: 'https://platform.deepseek.com/api_keys', url: 'https://api.deepseek.com', low: NO_THINK, m: [['deepseek-flash', '便宜', 1], ['deepseek-v4-pro', '更强，不能看图', 0]] },
+  qwen: { name: '通义千问', get: ['https://bailian.console.aliyun.com', 'https://modelstudio.console.alibabacloud.com'], url: ['https://dashscope.aliyuncs.com/compatible-mode/v1', 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'], low: { enable_thinking: false }, m: [['qwen3.8-flash', '便宜', 1], ['qwen3.7-plus', '均衡', 1], ['qwen3.8-max', '最强，最贵', 1]] },
+  glm: { name: '智谱 GLM', get: 'https://z.ai/manage-apikey/apikey-list', url: 'https://api.z.ai/api/paas/v4', low: NO_THINK, hint: '要用国际版 z.ai 的 key。国内版 bigmodel.cn 不能从网页直接连。', m: [['glm-4.7-flash', '免费，不能看图', 0], ['glm-4.6v-flash', '免费，能看图', 1], ['glm-5.3-flash', '便宜', 1], ['glm-5.4', '最强，不能看图', 0]] },
+  kimi: { name: 'Kimi', get: ['https://platform.kimi.com/console/api-keys', 'https://platform.kimi.ai/console/api-keys'], url: ['https://api.moonshot.cn/v1', 'https://api.moonshot.ai/v1'], low: LOW, m: [['kimi-k3', '', 1]] },
+  silicon: { name: '硅基流动', get: ['https://cloud.siliconflow.cn', 'https://cloud.siliconflow.com'], url: ['https://api.siliconflow.cn/v1', 'https://api.siliconflow.com/v1'], m: [] },
+  openrouter: { name: 'OpenRouter', get: 'https://openrouter.ai/keys', url: 'https://openrouter.ai/api/v1', low: { reasoning: { effort: 'low' } }, m: [] },
+  grok: { name: 'Grok', get: 'https://console.x.ai', url: 'https://api.x.ai/v1', m: [] },
+  mistral: { name: 'Mistral', get: 'https://console.mistral.ai', url: 'https://api.mistral.ai/v1', m: [] },
+  other: { name: '其他', hint: '任何兼容 OpenAI 格式的服务都可以。有些服务不允许网页直接访问，会连不上。', m: [] }
+};
+/* Settings: { kind: service in use, keep, sets: { service: { key, model, site, base, images } } }. Each service keeps its own key. */
 const Direct = {
-  cfg: { kind: 'claude', model: 'claude-sonnet-5-6', base: '', other: '', images: true, keep: true, key: '' },
-  load() { for (const s of [sessionStorage, localStorage]) try { const v = JSON.parse(s.getItem('margin.ai')); if (v) return Object.assign(this.cfg, v); } catch {} },
-  save() { try { sessionStorage.removeItem('margin.ai'); localStorage.removeItem('margin.ai'); (this.cfg.keep ? localStorage : sessionStorage).setItem('margin.ai', JSON.stringify(this.cfg)); } catch {} },
-  ready() { const c = this.cfg; return c.kind === 'claude' ? !!c.key : !!(c.base && c.other); }
+  cfg: { kind: 'claude', keep: true, sets: {} },
+  load() {
+    const read = n => { for (const s of [sessionStorage, localStorage]) try { const v = JSON.parse(s.getItem(n)); if (v) return v; } catch {} }, v = read('margin.ai2'), old = !v && read('margin.ai');
+    if (v?.sets) this.cfg = { kind: SERVICES[v.kind] ? v.kind : 'claude', keep: v.keep !== false, sets: v.sets };
+    else if (old) { const o = old.kind === 'other'; this.cfg = { kind: o ? 'other' : 'claude', keep: old.keep !== false, sets: o ? { other: { key: old.key || '', model: old.other || '', base: old.base || '', images: !!old.images } } : { claude: { key: old.key || '', model: old.model || 'claude-sonnet-5-6' } } }; this.save(); }
+  },
+  save() { try { const t = JSON.stringify(this.cfg); for (const s of [sessionStorage, localStorage]) { s.removeItem('margin.ai'); s.removeItem('margin.ai2'); } (this.cfg.keep ? localStorage : sessionStorage).setItem('margin.ai2', t); } catch {} },
+  of(kind = this.cfg.kind, sets = this.cfg.sets) {
+    const s = SERVICES[kind], c = sets[kind] || {}, model = c.model || s.m[0]?.[0] || '', known = s.m.find(x => x[0] === model);
+    return { kind, key: c.key || '', model, base: (kind === 'other' ? c.base || '' : [].concat(s.url)[c.site || 0] || '').replace(/\/+$/, '').replace(/\/chat\/completions$/, ''), images: known ? !!known[2] : !!c.images, low: s.low };
+  },
+  ready() { const c = this.of(); return !!(c.base && c.model && (c.key || c.kind === 'other')); }
 };
 Direct.load();
+const claudeHead = key => ({ 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' });
 Object.assign(TROUBLE, { bad_key: 'API key 无效或没有权限。请在“设置”里检查。', no_credit: 'API 账户余额不足。请到服务商后台充值后再试。', bad_model: '找不到这个模型。请在“设置”里检查模型名称和接口地址。', network: '连不上 AI 接口。请检查网络；如果用的是其他服务，它可能不允许网页直接访问。', overloaded: 'AI 服务暂时繁忙。请稍后再试。', rate_limited: '请求太频繁或已达到账户限额。请稍后再试。', upstream_error: '连接中断了。请重试。' });
 const fail = (code, message = '') => ({ code, message });
 const apiFail = msg => { TROUBLE.api_error = '接口报错：' + String(msg).slice(0, 300); return fail('api_error', msg); };
@@ -27,7 +53,7 @@ async function post(url, headers, body, signal) {
 async function ask(input, o = {}) {
   if (!Direct.ready() && !await openSettings('先填好 AI 接口，才能开始讲解。')) throw fail('cancelled');
   if (o.signal?.aborted) throw fail('cancelled');
-  const c = Direct.cfg, turns = (typeof input === 'string' ? [{ role: 'user', content: input }] : input), pics = await Promise.all([].concat(o.images || []).map(toB64));
+  const c = Direct.of(), turns = (typeof input === 'string' ? [{ role: 'user', content: input }] : input), pics = await Promise.all([].concat(o.images || []).map(toB64));
   let text = '', truncated = false; const sources = new Map(), add = s => { text += s; if (text.trim()) o.onText?.({ text, delta: s }); };
   try {
     if (c.kind === 'claude') {
@@ -38,8 +64,8 @@ async function ask(input, o = {}) {
         if (i === turns.length - 1) parts.push(...pics.map(p => ({ type: 'image', source: { type: 'base64', media_type: p.slice(5, p.indexOf(';')), data: p.slice(p.indexOf(',') + 1) } })));
         return { role: t.role, content: parts };
       });
-      const body = { model: c.model, max_tokens: 32000, stream: true, messages }; if (o.effort && !c.model.includes('haiku')) body.output_config = { effort: o.effort }; if (o.webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
-      const res = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': c.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' }, body, o.signal);
+      const body = { model: c.model, max_tokens: 32000, stream: true, messages }; if (o.effort) body.output_config = { effort: o.effort }; if (o.webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+      const res = await post('https://api.anthropic.com/v1/messages', claudeHead(c.key), body, o.signal);
       const found = [];
       for await (const e of events(res)) {
         if (e.type === 'content_block_start' && e.content_block.type === 'web_search_tool_result') { if (Array.isArray(e.content_block.content)) found.push(...e.content_block.content); text = ''; } // drop "let me search" lines
@@ -51,8 +77,9 @@ async function ask(input, o = {}) {
       if (!sources.size) found.slice(0, 5).forEach(f => sources.set(f.url, f.title));
     } else {
       const messages = turns.map((t, i) => ({ role: t.role, content: i === turns.length - 1 && pics.length ? [{ type: 'text', text: t.content }, ...pics.map(url => ({ type: 'image_url', image_url: { url } }))] : t.content }));
-      const res = await post(c.base.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/chat/completions', c.key ? { authorization: 'Bearer ' + c.key } : {}, { model: c.other, messages, stream: true }, o.signal);
-      for await (const e of events(res)) { if (e.error) throw apiFail(e.error.message || ''); const ch = e.choices?.[0]; if (ch?.delta?.content) add(ch.delta.content); if (ch?.finish_reason === 'length') truncated = true; }
+      const extra = o.effort === 'low' && c.low, send = more => post(c.base + '/chat/completions', c.key ? { authorization: 'Bearer ' + c.key } : {}, { model: c.model, messages, stream: true, ...more }, o.signal);
+      const res = await send(extra).catch(e => { if (extra && e.code === 'api_error') return send(); throw e; }); // some models refuse the "think less" switch
+      for await (const e of events(res)) { if (e.error) throw apiFail(e.error.message || ''); const ch = e.choices?.[0]; const t = ch?.delta?.content; if (t) add(typeof t === 'string' ? t : t.map(x => x.text || '').join('')); if (ch?.finish_reason === 'length') truncated = true; }
     }
   } catch (e) { const err = e?.code && typeof e.code === 'string' ? e : o.signal?.aborted ? fail('cancelled') : fail('upstream_error', String(e)); if (text && err.code !== 'refused') err.text = text; throw err; }
   if (!text.trim()) throw fail('empty_completion');
@@ -63,30 +90,62 @@ ask.json = async (input, o) => {
   for (const t of [text, text.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1], cut('[', ']'), cut('{', '}')]) try { if (t) return JSON.parse(t); } catch {}
   throw { ...fail('invalid_json'), text };
 };
-ask.limits = async () => ({ maxPromptBytes: 262144, ...(Direct.cfg.kind === 'claude' || Direct.cfg.images ? { images: { maxCount: 5 } } : {}), ...(Direct.cfg.kind === 'claude' ? { webSearch: { maxSearches: 3 } } : {}) });
+ask.limits = async () => { const c = Direct.of(); return { maxPromptBytes: 262144, ...(c.images ? { images: { maxCount: 5 } } : {}), ...(c.kind === 'claude' ? { webSearch: { maxSearches: 3 } } : {}) }; };
 
 const saveAs = (name, blob) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 window.claude = { use: async name => name === 'sample' ? ask : name === 'downloads' ? { save: async ({ filename, data }) => saveAs(filename, data) } : null };
 navigator.storage?.persist?.().catch(() => {}); // asks the browser not to clear saved papers
 
 /* ---------- settings ---------- */
-function drawSettings() {
-  const c = Direct.cfg, k = $('setKind').value; document.querySelectorAll('#settings [data-for]').forEach(n => n.hidden = n.dataset.for !== k); return c;
+let draft = null; const lists = {}; // draft: what the open window shows, saved only by “保存”
+const kindNow = () => $('setForm').elements.setKind.value, SKIP = /embed|tts|audio|speech|voice|whisper|transcri|realtime|live|image|dall|sora|veo|imagen|video|moderation|rerank|ocr|asr|music|lyria/i;
+$('setKinds').append(...Object.entries(SERVICES).map(([k, s]) => el('label', {}, el('input', { type: 'radio', name: 'setKind', value: k }), el('span', { textContent: s.name }))));
+function keep() { // form -> draft
+  const c = draft.sets[draft.kind] ||= {}; c.key = $('setKey').value.trim(); c.site = +$('setSite').value || 0; c.base = $('setBase').value.trim();
+  c.model = $('setModel').value === '' ? $('setOther').value.trim() : $('setModel').value; c.images = $('setImages').checked;
+}
+function drawModels(model) {
+  const k = draft.kind, s = SERVICES[k], more = (lists[k] || []).filter(x => !s.m.some(y => y[0] === x)), opt = (v, t) => el('option', { value: v, textContent: t });
+  if (model && !s.m.some(x => x[0] === model) && !more.includes(model)) more.unshift(model);
+  $('setModel').replaceChildren(...s.m.map(x => opt(x[0], x[0] + (x[1] ? '（' + x[1] + '）' : ''))), ...(more.length ? [el('optgroup', { label: s.m.length ? '更多模型' : '模型' }, ...more.map(x => opt(x, x)))] : []), opt('', '自己填写模型名称…'));
+  $('setModel').value = model; drawModel();
+}
+function drawModel() { const v = $('setModel').value, known = SERVICES[draft.kind].m.some(x => x[0] === v); $('ownModel').hidden = v !== ''; $('ownImages').hidden = known; }
+function drawSettings() { // draft -> form
+  const k = draft.kind, s = SERVICES[k], c = draft.sets[k] || {}, sites = Array.isArray(s.url), site = c.site || 0;
+  document.querySelectorAll('#setKinds input').forEach(n => { n.checked = n.value === k; const has = !!draft.sets[n.value]?.key; n.parentNode.classList.toggle('has', has); n.setAttribute('aria-label', SERVICES[n.value].name + (has ? '，已填 key' : '')); });
+  $('siteBox').hidden = !sites; $('setSite').value = site; $('baseBox').hidden = k !== 'other'; $('setBase').value = c.base || '';
+  $('setKey').value = c.key || ''; $('setKeyName').textContent = (k === 'other' ? '' : s.name + ' ') + 'API key'; const get = [].concat(s.get || [])[site]; $('setGet').hidden = !get; if (get) $('setGet').href = get;
+  $('setHint').textContent = s.hint || ''; $('setHint').hidden = !s.hint; $('setOther').value = ''; $('setImages').checked = !!c.images; $('setNote').textContent = ''; $('setErr').textContent = ''; $('setForget').hidden = !c.key;
+  drawModels(c.model || s.m[0]?.[0] || '');
 }
 function openSettings(why = '') {
-  const c = Direct.cfg, d = $('settings'); $('setWhy').textContent = why; $('setWhy').hidden = !why; $('setErr').textContent = '';
-  $('setKind').value = c.kind; $('setKey').value = c.key; $('setModel').value = c.model; $('setBase').value = c.base; $('setOther').value = c.other; $('setImages').checked = c.images; $('setKeep').checked = c.keep; drawSettings();
-  if (!d.open) d.showModal(); return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'saved' && Direct.ready()), { once: true }));
+  const d = $('settings'); if (!d.open) { draft = JSON.parse(JSON.stringify(Direct.cfg)); drawSettings(); $('setKeep').checked = draft.keep; d.showModal(); } $('setWhy').textContent = why; $('setWhy').hidden = !why;
+  return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'saved' && Direct.ready()), { once: true }));
 }
-$('setKind').onchange = drawSettings; $('setBtn').onclick = () => openSettings(); $('setCancel').onclick = () => $('settings').close('no');
+$('setKinds').onchange = () => { keep(); draft.kind = kindNow(); drawSettings(); }; $('setSite').onchange = () => { keep(); drawSettings(); }; $('setModel').onchange = () => { drawModel(); if ($('setModel').value === '') $('setOther').focus(); };
+$('setBtn').onclick = () => openSettings(); $('setCancel').onclick = () => $('settings').close('no');
 $('settings').addEventListener('cancel', () => { $('settings').returnValue = 'no'; });
-$('setForm').onsubmit = e => {
-  e.preventDefault(); const next = { kind: $('setKind').value, key: $('setKey').value.trim(), model: $('setModel').value, base: $('setBase').value.trim(), other: $('setOther').value.trim(), images: $('setImages').checked, keep: $('setKeep').checked };
-  if (next.kind === 'claude' ? !next.key : !(next.base && next.other)) return $('setErr').textContent = next.kind === 'claude' ? '请填写 API key。' : '请填写接口地址和模型名称。';
-  if (next.kind !== 'claude' && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)([:/]|$))/.test(next.base)) return $('setErr').textContent = '接口地址要以 https:// 开头（本机服务可用 http://localhost）。';
-  Object.assign(Direct.cfg, next); Direct.save(); startAI(); $('settings').close('saved');
+/* asks the service which models this key may use: checks the key too, and costs nothing */
+$('setCheck').onclick = async () => {
+  keep(); const k = draft.kind, c = Direct.of(k, draft.sets), note = $('setNote'), b = $('setCheck'); $('setErr').textContent = ''; note.textContent = '';
+  if (k === 'other' ? !c.base : !c.key) return $('setErr').textContent = k === 'other' ? '请先填写接口地址。' : '请先填写 API key。'; const bad = badBase(k, c.base); if (bad) return $('setErr').textContent = bad;
+  b.disabled = true; note.textContent = '正在检查…';
+  try {
+    let res; try { res = await fetch(c.base + '/models' + (k === 'claude' ? '?limit=100' : ''), { headers: k === 'claude' ? claudeHead(c.key) : c.key ? { authorization: 'Bearer ' + c.key } : {} }); } catch { throw TROUBLE.network; }
+    if (!res.ok) throw [400, 401, 403].includes(res.status) ? '这个 key 不能用。请检查有没有复制完整' + (Array.isArray(SERVICES[k].url) ? '，国内版和国际版有没有选对。' : '。') : '没有读到模型列表（错误 ' + res.status + '）。可以自己填写模型名称。';
+    const j = await res.json(), ids = [...new Set((j.data || (Array.isArray(j) ? j : [])).map(x => String(x.id || '').replace(/^models\//, '')).filter(x => x && !SKIP.test(x)))].sort(); if (draft.kind !== k) return; lists[k] = ids;
+    drawModels($('setModel').value || $('setOther').value.trim() || ids[0] || ''); note.textContent = k === 'openrouter' ? '读到 ' + ids.length + ' 个模型。key 要到第一次提问时才会检查。' : '可以用，读到 ' + ids.length + ' 个模型。';
+  } catch (e) { if (draft.kind === k) { note.textContent = ''; $('setErr').textContent = typeof e === 'string' ? e : '没有读到模型列表。可以自己填写模型名称。'; } } finally { b.disabled = false; }
 };
-$('setForget').onclick = () => { Direct.cfg.key = ''; Direct.save(); $('setKey').value = ''; $('setErr').textContent = 'key 已从这个浏览器删除。'; };
+const badBase = (k, base) => k === 'other' && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)([:/]|$))/.test(base) ? '接口地址要以 https:// 开头（本机服务可用 http://localhost）。' : '';
+$('setForm').onsubmit = e => {
+  e.preventDefault(); keep(); const k = draft.kind, c = Direct.of(k, draft.sets), err = $('setErr'); err.textContent = '';
+  if (k !== 'other' && !c.key) return err.textContent = '请填写 API key。'; if (k === 'other' && !c.base) return err.textContent = '请填写接口地址。'; const bad = badBase(k, c.base); if (bad) return err.textContent = bad;
+  if (!c.model || ($('setModel').value === '' && !$('setOther').value.trim())) return err.textContent = SERVICES[k].m.length ? '请填写模型名称。' : '请点“检查 key”读取模型后选一个，或自己填写模型名称。';
+  draft.keep = $('setKeep').checked; Direct.cfg = draft; Direct.save(); startAI(); $('settings').close('saved');
+};
+$('setForget').onclick = () => { const k = draft.kind; for (const s of [draft.sets, Direct.cfg.sets]) if (s[k]) s[k].key = ''; Direct.save(); $('setKey').value = ''; keep(); drawSettings(); $('setNote').textContent = SERVICES[k].name + ' 的 key 已从这个浏览器删除。'; startAI(); };
 
 /* ---------- backup of highlights, notes and answers (PDF files are not included) ---------- */
 $('backupOut').onclick = async () => { const items = await idb.prefix(''); saveAs('吕畅爱文献-备份.json', new Blob([JSON.stringify({ margin: 1, items: items.map(({ id, ...v }) => [id, v]) })], { type: 'application/json' })); };
