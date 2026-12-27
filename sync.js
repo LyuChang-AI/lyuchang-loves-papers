@@ -38,8 +38,10 @@
 
   /* ---------- merging ---------- */
   const both = (a, b) => { a = a || ''; b = b || ''; return a === b || a.includes(b) ? a : b.includes(a) ? b : a + '\n\n（另一台设备上写的）\n' + b; };
+  const days2 = (a, b) => { const o = { ...a }; for (const k in b || {}) o[k] = Math.max(o[k] || 0, b[k]); return o; }, byKey = (a, b, id) => [...new Map([...(b || []), ...(a || [])].map(x => [x[id], x])).values()];
   function join2(k, l, r) { // the same thing was changed on both sides: nothing written is thrown away
-    if (k === 'paper') { const n = (l.opened || 0) >= (r.opened || 0) ? l : r, o = n === l ? r : l; return { ...o, ...n, meta: n.meta?.doi ? n.meta : o.meta || n.meta }; }
+    if (k === 'paper') { const n = (l.opened || 0) >= (r.opened || 0) ? l : r, o = n === l ? r : l; return { ...o, ...n, meta: n.meta?.doi ? n.meta : o.meta || n.meta, ...(l.days || r.days ? { days: days2(l.days, r.days) } : {}) }; }
+    if (k.startsWith('ai|ink-')) return { ...l, list: byKey(l.list, r.list, 'id') }; if (k === 'ai|bookmarks') return { ...l, list: byKey(l.list, r.list, 'n') };
     if (k.startsWith('marks|')) return { ...r, ...l, note: l.auto && !r.auto ? r.note : r.auto && !l.auto ? l.note : both(l.note, r.note), auto: !!(l.auto && r.auto) };
     if (k === 'ai|my-notes') { const m = new Map((l.list || []).map(n => [n.id, n])); for (const n of r.list || []) m.set(n.id, m.has(n.id) ? { ...n, ...m.get(n.id), text: both(m.get(n.id).text, n.text) } : n); return { ...l, list: [...m.values()] }; }
     if (k.startsWith('ai|cmp-')) return { ...l, cells: { ...r.cells, ...l.cells } }; return (r.at || 0) > (l.at || 0) ? r : l;
@@ -56,7 +58,7 @@
     const change = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => (before[k] ? flat(before[k]) : '') !== (after[k] ? flat(after[k]) : '')); if (!change.length) return;
     for (const k of change) { const key = dbKey(g, k), now = await idb.get('kv', key); if (Store.waiting.has(key) || (now ? flat({ ...now, id: key.split('|').pop() }) : '') !== (before[k] ? flat(before[k]) : '')) throw { again: true }; after[k] ? await idb.set('kv', key, after[k]) : await idb.del('kv', key); }
     if (g === 'want') return window.reloadWants?.();
-    const old = papers.find(p => p.id === g); if (after.paper) { if (old) { const { page, opened } = old; Object.assign(old, after.paper); if (R?.paper === old) Object.assign(old, { page, opened }); } else papers.push({ ...after.paper }); }
+    const old = papers.find(p => p.id === g); if (after.paper) { if (old) { const { page, opened, days } = old; Object.assign(old, after.paper); if (days || old.days) old.days = days2(days, old.days); if (R?.paper === old) Object.assign(old, { page, opened }); } else papers.push({ ...after.paper }); }
     if (R?.paper.id !== g) return; let m = 0, a = 0, c = 0;
     for (const k of change) { const i = k.indexOf('|'), kind = k.slice(0, i), id = k.slice(i + 1), v = after[k]; if (kind === 'marks') { m = 1; const o = R.marks.get(id); v ? o ? Object.assign(o, v) : R.marks.set(id, { ...v }) : R.marks.delete(id); } if (kind === 'ai') { a = 1; const o = R.ai.get(id); if (id === 'my-notes' && o && v) { const was = new Map(o.list.map(n => [n.id, n])); o.list = v.list.map(n => was.has(n.id) ? Object.assign(was.get(n.id), n) : n); } else v ? R.ai.set(id, v) : R.ai.delete(id); } if (kind === 'chat') { c = 1; R.turns = R.turns.filter(t => t.id !== id); if (v) R.turns.push(v); } }
     if (m || a) drawMarks(); if (a) drawGuide(); if (c) { R.turns.sort((x, y) => x.at - y.at); if (!running.has('chat')) drawChat(); }

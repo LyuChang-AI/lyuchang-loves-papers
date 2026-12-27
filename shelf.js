@@ -97,7 +97,7 @@
       for (const d of [...new Set([...found.slice(0, 4), ax && '10.48550/arxiv.' + ax[1]])].filter(Boolean)) try { const c = await byDoi(d); if (same(c.title, head)) { w = c; break; } } catch (e) { if (typeof e !== 'number') throw e; }
       if (!w && p.title.length > 15) { const j = await get('https://api.crossref.org/works?rows=3&select=DOI,title,author,issued,container-title,publisher,is-referenced-by-count&query.bibliographic=' + encodeURIComponent(p.title)); w = (j.message.items || []).map(card).find(c => same(c.title, head) && c.by.some(n => letters(head).includes(letters(n)))) || null; }
     }
-    p.meta = w ? { doi: w.doi, title: w.title, by: w.by, year: w.year, where: w.where } : { none: Date.now() }; if (w?.title) { p.title = w.title; if (R === r) $('paperTitle').textContent = $('paperTitle').title = p.title; } Store.set('', p.id, p); return w;
+    p.meta = w ? { doi: w.doi, title: w.title, by: w.by, year: w.year, where: w.where } : { none: Date.now() }; if (w?.title && !p.named) { p.title = w.title; if (R === r) $('paperTitle').textContent = $('paperTitle').title = p.title; } Store.set('', p.id, p); return w;
   }
   const showOld = show; window.show = async (doc, p) => { await showOld(doc, p); const r = R; if (!r || r.paper !== p || !auto.checked || p.meta?.doi || Date.now() - (p.meta?.none || 0) < 6e8) return; r.textReady.then(() => R === r && identify(r)).then(w => w && R === r && !running.size && drawGuide()).catch(e => console.warn('details', e)); };
 
@@ -119,7 +119,7 @@
   const q = el('input', { type: 'search', placeholder: '按题目、作者或年份找论文' }), chips = el('span', { className: 'acts' }), bAll = btn('导出全部 BibTeX', async () => { const have = papers.filter(p => p.meta?.doi); if (!have.length) return say('还没有查到论文信息。先打开论文，信息会自动补全。'); bAll.disabled = true; const got = (await Promise.all(have.map(p => bib(p.meta.doi).catch(() => '')))).filter(Boolean); bAll.disabled = false; if (!got.length) return say('没有连上文献数据库'); saveAs('吕畅爱文献.bib', new Blob([got.join('\n\n')], { type: 'text/plain' })); if (got.length < papers.length) say('导出了 ' + got.length + ' 篇，另有 ' + (papers.length - got.length) + ' 篇没有查到信息'); });
   q.ariaLabel = '找论文'; const shelf = el('div', { id: 'shelfBar' }, q, chips, bAll); $('list').before(shelf); q.oninput = () => sift();
   function sift() {
-    const w = q.value.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean); [...document.querySelectorAll('#list .paper')].forEach((n, i) => { const p = papers[i], hay = [p.title, ...(p.meta?.by || []), p.meta?.year, p.meta?.where].join(' ').normalize('NFKC').toLowerCase(); n.hidden = !!(only && stateOf(p) !== only) || !w.every(x => hay.includes(x)); });
+    const w = q.value.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean); [...document.querySelectorAll('#list .paper')].forEach((n, i) => { const p = papers[i], hay = [p.title, ...(p.tags || []), ...(p.meta?.by || []), p.meta?.year, p.meta?.where].join(' ').normalize('NFKC').toLowerCase(); n.hidden = !!(only && stateOf(p) !== only) || !w.every(x => hay.includes(x)); });
     chips.replaceChildren(...[['', '全部'], ...Object.entries(STATE)].map(([k, t]) => { const b = btn(t + ' ' + papers.filter(p => !k || stateOf(p) === k).length, () => { only = k; sift(); }, 'kind'); b.ariaPressed = only === k; return b; }));
   }
   const homeOld = drawHome; window.drawHome = () => {

@@ -14,10 +14,10 @@
   /* ---------- menu ---------- */
   const more = btn('更多', () => $('pop').hidden || !$('moreMenu') ? menu() : hidePop(), '', '朗读、护眼、引用格式、快捷键'); more.id = 'moreBtn'; $('snipBtn').after(more);
   more.addEventListener('pointerdown', e => e.stopPropagation());
-  const row = (name, key, fn) => { const b = btn('', () => { hidePop(); fn(); }); b.append(name, el('kbd', { textContent: key })); return b; };
+  const row = (name, key, fn) => { const b = btn('', () => { hidePop(); fn(); }); b.append(name, key ? el('kbd', { textContent: key }) : ''); return b; };
   function menu() {
     const tone = el('div', { id: 'paperTone' }, el('span', { textContent: '纸张颜色' }), ...Object.entries(TONES).map(([k, [name, c]]) => { const b = btn('', () => { setTone(k); menu(); }, '', name); b.style.setProperty('--c', c); b.ariaLabel = name; b.ariaPressed = tone0 === k; return b; }));
-    showPop([el('div', { id: 'moreMenu' }, row(voice.on ? '停止朗读' : '从这里开始朗读', 'L', () => voice.on ? stopVoice() : startVoice()), row('引用这篇论文', 'C', () => window.citePaper?.(R.paper, more)), row('快捷键', '?', () => keys.showModal()), tone)], more.getBoundingClientRect(), { stay: true });
+    showPop([el('div', { id: 'moreMenu' }, row(voice.on ? '停止朗读' : '从这里开始朗读', 'L', () => voice.on ? stopVoice() : startVoice()), row('引用这篇论文', 'C', () => window.citePaper?.(R.paper, more)), ...(window.moreRows?.() || []).map(([t, k, f]) => row(t, k, f)), row('快捷键', '?', () => keys.showModal()), tone)], more.getBoundingClientRect(), { stay: true });
   }
 
   /* ---------- page colours ---------- */
