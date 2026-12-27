@@ -22,17 +22,31 @@ const Direct = {
   cfg: { kind: 'claude', keep: true, sets: {} },
   load() {
     const read = n => { for (const s of [sessionStorage, localStorage]) try { const v = JSON.parse(s.getItem(n)); if (v) return v; } catch {} }, v = read('margin.ai2'), old = !v && read('margin.ai');
-    if (v?.sets) this.cfg = { kind: SERVICES[v.kind] ? v.kind : 'claude', keep: v.keep !== false, sets: v.sets };
+    if (v?.sets) this.cfg = { kind: SERVICES[v.kind] ? v.kind : 'claude', keep: v.keep !== false, sets: v.sets, fast: v.fast };
     else if (old) { const o = old.kind === 'other'; this.cfg = { kind: o ? 'other' : 'claude', keep: old.keep !== false, sets: o ? { other: { key: old.key || '', model: old.other || '', base: old.base || '', images: !!old.images } } : { claude: { key: old.key || '', model: old.model || 'claude-sonnet-5-6' } } }; this.save(); }
   },
   save() { try { const t = JSON.stringify(this.cfg); for (const s of [sessionStorage, localStorage]) { s.removeItem('margin.ai'); s.removeItem('margin.ai2'); } (this.cfg.keep ? localStorage : sessionStorage).setItem('margin.ai2', t); } catch {} },
-  of(kind = this.cfg.kind, sets = this.cfg.sets) {
-    const s = SERVICES[kind], c = sets[kind] || {}, model = c.model || s.m[0]?.[0] || '', known = s.m.find(x => x[0] === model);
+  of(kind = this.cfg.kind, sets = this.cfg.sets, want = '') {
+    const s = SERVICES[kind], c = sets[kind] || {}, model = want || c.model || s.m[0]?.[0] || '', known = s.m.find(x => x[0] === model);
     return { kind, key: c.key || '', model, base: (kind === 'other' ? c.base || '' : [].concat(s.url)[c.site || 0] || '').replace(/\/+$/, '').replace(/\/chat\/completions$/, ''), images: known ? !!known[2] : !!c.images, low: s.low };
+  },
+  quick(cfg = this.cfg) { // the model for simple jobs: translation, highlighting, key terms
+    const main = this.of(cfg.kind, cfg.sets), f = cfg.fast || 'auto', cheap = SERVICES[cfg.kind].m[0]?.[0]; if (f === 'same') return main; if (f === 'auto') return cheap ? this.of(cfg.kind, cfg.sets, cheap) : main;
+    const [k, m] = f.split('|'), c = SERVICES[k] && this.of(k, cfg.sets, m); return c?.key && c.base ? c : main;
   },
   ready() { const c = this.of(); return !!(c.base && c.model && (c.key || c.kind === 'other')); }
 };
 Direct.load();
+/* US dollars per million tokens, in and out, from the services' public price lists of December 2026. Only for the estimates shown to the reader. */
+const PRICES = { 'claude-haiku-5-5': [.1, .5], 'claude-sonnet-5-6': [2, 10], 'claude-opus-5-6': [4, 20], 'gpt-6-luna': [.1, .5], 'gemini-3.1-flash-lite': [.25, 1.5], 'gemini-3.8-flash': [1.5, 7.5], 'deepseek-flash': [.3, 1.2], 'deepseek-v4-pro': [1.32, 3.96], 'qwen3.8-flash': [.15, .47], 'qwen3.7-plus': [.4, 1.6], 'qwen3.8-max': [2, 6], 'glm-4.7-flash': [0, 0], 'glm-4.6v-flash': [0, 0], 'glm-5.3-flash': [.15, .5], 'glm-5.4': [1.4, 4.4], 'kimi-k3': [3, 15] };
+const Cost = {
+  month: () => new Date().toISOString().slice(0, 7), read() { try { return JSON.parse(localStorage.getItem('margin.cost')) || {}; } catch { return {}; } },
+  add(model, i, o) { if (!(i > 0) && !(o > 0)) return; const m = this.month(), all = this.read(), now = all[m] ||= {}, v = now[model] ||= [0, 0, 0]; v[0]++; v[1] += Math.round(i || 0); v[2] += Math.round(o || 0); try { localStorage.setItem('margin.cost', JSON.stringify({ [m]: now })); } catch {} },
+  usd: (model, i, o) => PRICES[model] ? (i * PRICES[model][0] + o * PRICES[model][1]) / 1e6 : null,
+  show: x => x === 0 ? '免费' : x < .01 ? '不到 1 美分' : x < 1 ? '约 ' + Math.max(1, Math.round(x * 100)) + ' 美分' : '约 ' + x.toFixed(2) + ' 美元',
+  text() { const rows = Object.entries(this.read()[this.month()] || {}); if (!rows.length) return '这个月还没有用过 AI。'; const n = rows.reduce((a, [, v]) => a + v[0], 0), known = rows.filter(([m]) => PRICES[m]), sum = known.reduce((a, [m, v]) => a + this.usd(m, v[1], v[2]), 0); return '这个月用了 ' + n + ' 次 AI' + (known.length ? '，' + this.show(sum) : '') + (known.length < rows.length ? '（有些模型不知道单价，没有算进去）' : '') + '。只是估算，以服务商账单为准。'; }
+};
+window.guess = (chars, out, quick) => { const c = quick ? Direct.quick() : Direct.of(), x = Cost.usd(c.model, chars / 3 + 500, out); return x == null ? '' : Cost.show(x); }; // letters in, tokens out
 const claudeHead = key => ({ 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' });
 Object.assign(TROUBLE, { bad_key: 'API key 无效或没有权限。请在“设置”里检查。', no_credit: 'API 账户余额不足。请到服务商后台充值后再试。', bad_model: '找不到这个模型。请在“设置”里检查模型名称和接口地址。', network: '连不上 AI 接口。请检查网络；如果用的是其他服务，它可能不允许网页直接访问。', overloaded: 'AI 服务暂时繁忙。请稍后再试。', rate_limited: '请求太频繁或已达到账户限额。请稍后再试。', upstream_error: '连接中断了。请重试。' });
 const fail = (code, message = '') => ({ code, message });
@@ -50,11 +64,12 @@ async function post(url, headers, body, signal) {
   throw { 401: fail('bad_key', msg), 403: fail('bad_key', msg), 404: fail('bad_model', msg), 413: fail('prompt_too_large', msg), 429: fail('rate_limited', msg) }[res.status] || (res.status >= 500 ? fail('overloaded', msg) : apiFail(msg));
 }
 
+const refused = new Set();
 async function ask(input, o = {}) {
   if (!Direct.ready() && !await openSettings('先填好 AI 接口，才能开始讲解。')) throw fail('cancelled');
   if (o.signal?.aborted) throw fail('cancelled');
-  const c = Direct.of(), turns = (typeof input === 'string' ? [{ role: 'user', content: input }] : input), pics = await Promise.all([].concat(o.images || []).map(toB64));
-  let text = '', truncated = false; const sources = new Map(), add = s => { text += s; if (text.trim()) o.onText?.({ text, delta: s }); };
+  const c = o.effort === 'low' ? Direct.quick() : Direct.of(), turns = (typeof input === 'string' ? [{ role: 'user', content: input }] : input), pics = await Promise.all([].concat(o.images || []).map(toB64));
+  let text = '', truncated = false, used = [0, 0]; const sources = new Map(), add = s => { text += s; if (text.trim()) o.onText?.({ text, delta: s }); };
   try {
     if (c.kind === 'claude') {
       const messages = turns.map((t, i) => {
@@ -68,20 +83,21 @@ async function ask(input, o = {}) {
       const res = await post('https://api.anthropic.com/v1/messages', claudeHead(c.key), body, o.signal);
       const found = [];
       for await (const e of events(res)) {
-        if (e.type === 'content_block_start' && e.content_block.type === 'web_search_tool_result') { if (Array.isArray(e.content_block.content)) found.push(...e.content_block.content); text = ''; } // drop "let me search" lines
+        if (e.type === 'message_start') { const u = e.message?.usage || {}; used = [(u.input_tokens || 0) + (u.cache_read_input_tokens || 0) * .1 + (u.cache_creation_input_tokens || 0) * 1.25, 0]; }
+        else if (e.type === 'content_block_start' && e.content_block.type === 'web_search_tool_result') { if (Array.isArray(e.content_block.content)) found.push(...e.content_block.content); text = ''; } // drop "let me search" lines
         else if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') add(e.delta.text);
         else if (e.type === 'content_block_delta' && e.delta.type === 'citations_delta' && e.delta.citation?.url) sources.set(e.delta.citation.url, e.delta.citation.title);
-        else if (e.type === 'message_delta') { const r = e.delta.stop_reason; if (r === 'refusal') throw fail('refused'); if (r === 'max_tokens' || r === 'pause_turn') truncated = true; }
+        else if (e.type === 'message_delta') { used[1] = e.usage?.output_tokens || used[1]; const r = e.delta.stop_reason; if (r === 'refusal') throw fail('refused'); if (r === 'max_tokens' || r === 'pause_turn') truncated = true; }
         else if (e.type === 'error') throw e.error?.type === 'overloaded_error' ? fail('overloaded') : apiFail(e.error?.message || '');
       }
       if (!sources.size) found.slice(0, 5).forEach(f => sources.set(f.url, f.title));
     } else {
       const messages = turns.map((t, i) => ({ role: t.role, content: i === turns.length - 1 && pics.length ? [{ type: 'text', text: t.content }, ...pics.map(url => ({ type: 'image_url', image_url: { url } }))] : t.content }));
-      const extra = o.effort === 'low' && c.low, send = more => post(c.base + '/chat/completions', c.key ? { authorization: 'Bearer ' + c.key } : {}, { model: c.model, messages, stream: true, ...more }, o.signal);
-      const res = await send(extra).catch(e => { if (extra && e.code === 'api_error') return send(); throw e; }); // some models refuse the "think less" switch
-      for await (const e of events(res)) { if (e.error) throw apiFail(e.error.message || ''); const ch = e.choices?.[0]; const t = ch?.delta?.content; if (t) add(typeof t === 'string' ? t : t.map(x => x.text || '').join('')); if (ch?.finish_reason === 'length') truncated = true; }
+      const plain = refused.has(c.kind + c.model), extra = { ...(o.effort === 'low' ? c.low : null), stream_options: { include_usage: true } }, send = more => post(c.base + '/chat/completions', c.key ? { authorization: 'Bearer ' + c.key } : {}, { model: c.model, messages, stream: true, ...more }, o.signal);
+      const res = await send(plain ? null : extra).catch(e => { if (!plain && e.code === 'api_error') { refused.add(c.kind + c.model); return send(); } throw e; }); // some services refuse these extras
+      for await (const e of events(res)) { if (e.error) throw apiFail(e.error.message || ''); if (e.usage) used = [e.usage.prompt_tokens || 0, e.usage.completion_tokens || 0]; const ch = e.choices?.[0]; const t = ch?.delta?.content; if (t) add(typeof t === 'string' ? t : t.map(x => x.text || '').join('')); if (ch?.finish_reason === 'length') truncated = true; }
     }
-  } catch (e) { const err = e?.code && typeof e.code === 'string' ? e : o.signal?.aborted ? fail('cancelled') : fail('upstream_error', String(e)); if (text && err.code !== 'refused') err.text = text; throw err; }
+  } catch (e) { const err = e?.code && typeof e.code === 'string' ? e : o.signal?.aborted ? fail('cancelled') : fail('upstream_error', String(e)); if (text && err.code !== 'refused') err.text = text; throw err; } finally { Cost.add(c.model, ...used); }
   if (!text.trim()) throw fail('empty_completion');
   return { text, truncated, sources: o.webSearch ? [...sources].map(([url, title]) => ({ url, title: title || '' })) : undefined };
 }
@@ -102,13 +118,17 @@ const kindNow = () => $('setForm').elements.setKind.value, SKIP = /embed|tts|aud
 $('setKinds').append(...Object.entries(SERVICES).map(([k, s]) => el('label', {}, el('input', { type: 'radio', name: 'setKind', value: k }), el('span', { textContent: s.name }))));
 function keep() { // form -> draft
   const c = draft.sets[draft.kind] ||= {}; c.key = $('setKey').value.trim(); c.site = +$('setSite').value || 0; c.base = $('setBase').value.trim();
-  c.model = $('setModel').value === '' ? $('setOther').value.trim() : $('setModel').value; c.images = $('setImages').checked;
+  c.model = $('setModel').value === '' ? $('setOther').value.trim() : $('setModel').value; c.images = $('setImages').checked; draft.fast = $('setFast').value;
 }
 function drawModels(model) {
   const k = draft.kind, s = SERVICES[k], more = (lists[k] || []).filter(x => !s.m.some(y => y[0] === x)), opt = (v, t) => el('option', { value: v, textContent: t });
   if (model && !s.m.some(x => x[0] === model) && !more.includes(model)) more.unshift(model);
   $('setModel').replaceChildren(...s.m.map(x => opt(x[0], x[0] + (x[1] ? '（' + x[1] + '）' : ''))), ...(more.length ? [el('optgroup', { label: s.m.length ? '更多模型' : '模型' }, ...more.map(x => opt(x, x)))] : []), opt('', '自己填写模型名称…'));
   $('setModel').value = model; drawModel();
+}
+function drawFast() { // which model does the simple jobs
+  const now = draft.fast || 'auto', cheap = SERVICES[draft.kind].m[0]?.[0], opt = (v, t) => el('option', { value: v, textContent: t }), more = Object.entries(SERVICES).filter(([k, s]) => draft.sets[k]?.key && s.m.length).map(([k, s]) => el('optgroup', { label: s.name }, ...s.m.map(x => opt(k + '|' + x[0], x[0] + (x[1] ? '（' + x[1] + '）' : '')))));
+  $('setFast').replaceChildren(opt('auto', cheap ? '自动省钱：' + cheap : '自动省钱：和上面一样'), opt('same', '和上面一样'), ...more); $('setFast').value = now; if (!$('setFast').value) $('setFast').value = 'auto';
 }
 function drawModel() { const v = $('setModel').value, known = SERVICES[draft.kind].m.some(x => x[0] === v); $('ownModel').hidden = v !== ''; $('ownImages').hidden = known; }
 function drawSettings() { // draft -> form
@@ -117,7 +137,7 @@ function drawSettings() { // draft -> form
   $('siteBox').hidden = !sites; $('setSite').value = site; $('baseBox').hidden = k !== 'other'; $('setBase').value = c.base || '';
   $('setKey').value = c.key || ''; $('setKeyName').textContent = (k === 'other' ? '' : s.name + ' ') + 'API key'; const get = [].concat(s.get || [])[site]; $('setGet').hidden = !get; if (get) $('setGet').href = get;
   $('setHint').textContent = s.hint || ''; $('setHint').hidden = !s.hint; $('setOther').value = ''; $('setImages').checked = !!c.images; $('setNote').textContent = ''; $('setErr').textContent = ''; $('setForget').hidden = !c.key;
-  drawModels(c.model || s.m[0]?.[0] || '');
+  drawModels(c.model || s.m[0]?.[0] || ''); drawFast(); $('setCost').textContent = Cost.text();
 }
 function openSettings(why = '') {
   const d = $('settings'); if (!d.open) { draft = JSON.parse(JSON.stringify(Direct.cfg)); drawSettings(); $('setKeep').checked = draft.keep; d.showModal(); } $('setWhy').textContent = why; $('setWhy').hidden = !why;
@@ -147,10 +167,17 @@ $('setForm').onsubmit = e => {
 };
 $('setForget').onclick = () => { const k = draft.kind; for (const s of [draft.sets, Direct.cfg.sets]) if (s[k]) s[k].key = ''; Direct.save(); $('setKey').value = ''; keep(); drawSettings(); $('setNote').textContent = SERVICES[k].name + ' 的 key 已从这个浏览器删除。'; startAI(); };
 
-/* ---------- backup of highlights, notes and answers (PDF files are not included) ---------- */
-$('backupOut').onclick = async () => { const items = await idb.prefix(''); saveAs('吕畅爱文献-备份.json', new Blob([JSON.stringify({ margin: 1, items: items.map(({ id, ...v }) => [id, v]) })], { type: 'application/json' })); };
+/* ---------- backup: highlights, notes, answers and, if wanted, the PDF files. Never the keys. ---------- */
+$('backupOut').onclick = async () => {
+  const b = $('backupOut'); b.disabled = true;
+  try {
+    const items = await idb.prefix(''), files = []; let size = 0;
+    if ($('backupPdf').checked) for (const p of papers) { const f = await idb.get('files', p.id).catch(() => null); if (!f) continue; size += f.byteLength; if (size > 3e8) { say('PDF 太多，这份备份只包含前 ' + files.length + ' 篇的文件'); break; } files.push([p.id, (await toB64(new Blob([f]))).split(',')[1]]); }
+    saveAs('吕畅爱文献-备份.json', new Blob([JSON.stringify({ margin: 1, items: items.map(({ id, ...v }) => [id, v]), files })], { type: 'application/json' }));
+  } catch (e) { console.warn(e); $('setErr').textContent = '备份没有导出成功。请取消“包含 PDF”再试。'; } b.disabled = false;
+};
 $('backupIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const j = JSON.parse(await f.text()); if (j.margin !== 1 || !Array.isArray(j.items)) throw 0; for (const [k, v] of j.items) if (typeof k === 'string' && v && typeof v === 'object') await idb.set('kv', k, { ...v, id: k.split('|').pop() }); location.reload(); }
+  try { const j = JSON.parse(await f.text()); if (j.margin !== 1 || !Array.isArray(j.items)) throw 0; for (const [k, v] of j.items) if (typeof k === 'string' && v && typeof v === 'object') await idb.set('kv', k, { ...v, id: k.split('|').pop() }); for (const [id, s] of Array.isArray(j.files) ? j.files : []) if (/^p[a-z0-9]+$/.test(id) && typeof s === 'string') await idb.set('files', id, Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer); location.reload(); }
   catch { $('setErr').textContent = '这个文件不是吕畅爱文献的备份。'; }
 };
