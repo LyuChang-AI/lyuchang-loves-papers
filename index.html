@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Margin 论文精读</title>
+<meta name="description" content="论文精读：打开 PDF，选中文字、公式或图表，在原文旁边看讲解。">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffe033">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Noto+Serif+SC:wght@400;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="lib/katex.min.css">
+<link rel="stylesheet" href="reader.css">
+</head>
+<body data-view="home">
+
+<header id="bar">
+  <button id="goHome" class="brand" title="我的论文">Margin</button>
+  <div class="tools" id="tools">
+    <button id="tocBtn" hidden>目录</button>
+    <span id="paperTitle"></span>
+    <span class="group"><input id="pageNo" inputmode="numeric" aria-label="页码" value="1"><span id="pageCount">/ 1</span></span>
+    <span class="group"><button id="zoomOut" aria-label="缩小">−</button><button id="zoomFit" title="适合宽度">100%</button><button id="zoomIn" aria-label="放大">+</button></span>
+    <button id="findBtn" title="在论文中查找（Ctrl+F）">查找</button>
+    <button id="snipBtn" class="needsAI needsImg" title="框选图、表或公式">框选图表</button>
+  </div>
+  <span class="end"><button id="setBtn">设置</button></span>
+</header>
+
+<main id="home">
+  <section class="hero" id="drop">
+    <div class="pitch">
+      <h1>打开论文，逐字读懂</h1>
+      <p>选中任意一句话、公式或图表，讲解就出现在原文旁边。arXiv 或期刊上的论文，请先下载 PDF，再拖到这里。</p>
+      <p class="cta"><label class="big" for="file">选择 PDF</label><input id="file" type="file" accept="application/pdf,.pdf" multiple><span>或拖到页面任意位置</span></p>
+      <p id="homeMsg" role="status"></p>
+    </div>
+    <svg class="sheet" viewBox="0 0 600 520" role="img" aria-label="一篇标出四处重点的论文：研究什么、怎么验证、发现了什么、不能说明什么">
+      <g transform="rotate(-3 200 260)">
+        <rect x="42" y="30" width="330" height="520" fill="#b9a21c" opacity=".55"/>
+        <rect x="30" y="18" width="330" height="520" fill="#fff"/>
+        <g id="lines"></g>
+      </g>
+      <g id="labels"></g>
+    </svg>
+  </section>
+  <section class="library">
+    <h2>我的论文</h2>
+    <div id="list"><p class="quiet">正在载入论文…</p></div>
+    <p id="where" class="quiet"></p>
+  </section>
+</main>
+
+<main id="read">
+  <div id="stage">
+    <div id="findBar" hidden>
+      <input id="findText" type="search" placeholder="在本文中查找" aria-label="在本文中查找"><span id="findCount" role="status"></span>
+      <button id="findPrev" aria-label="上一处">↑</button><button id="findNext" aria-label="下一处">↓</button><button id="findClose">关闭</button>
+    </div>
+    <div id="pdf" tabindex="0" aria-label="论文"></div>
+  </div>
+  <div id="grip" role="separator" aria-orientation="vertical" aria-label="调整面板宽度" tabindex="0"></div>
+  <aside id="panel" aria-label="阅读助手">
+    <nav id="tabs">
+      <button data-tab="guide">导读</button><button data-tab="chat">问答</button><button data-tab="marks">标注</button><button data-tab="refs">参考文献</button>
+      <button id="tall" aria-label="展开面板">展开</button>
+    </nav>
+    <div class="answers needsAI">
+      <label for="lang">回答语言</label><select id="lang"></select>
+      <label for="level">讲给</label><select id="level"><option value="new">新手</option><option value="student">学生</option><option value="expert">专家</option></select>
+    </div>
+    <p id="noAI" hidden>当前页面连接不到 Claude，讲解功能不可用。阅读、标注和笔记仍可正常使用。</p>
+
+    <section data-pane="guide">
+      <div class="seg" id="guideMode"><button data-m="guide">全文导读</button><button data-m="page">逐段讲解</button><button data-m="tr">整页翻译</button></div>
+      <div id="guideHead"></div>
+      <div id="guideBody" class="prose" dir="auto"></div>
+    </section>
+    <section data-pane="chat">
+      <div id="turns"></div>
+      <form id="askForm" class="needsAI">
+        <div id="attach" hidden></div>
+        <textarea id="askText" rows="2" placeholder="就这篇论文提问" aria-label="就这篇论文提问"></textarea>
+        <div class="row"><button type="button" id="clearChat" class="plain">清空问答</button><button id="askSend" class="main">提问</button></div>
+      </form>
+    </section>
+    <section data-pane="marks">
+      <div class="row wrap"><button id="autoBtn" class="main needsAI">自动标出重点</button><button id="exportBtn">导出笔记</button><button id="copyBtn">复制笔记</button></div>
+      <p id="autoMsg" class="quiet" role="status"></p>
+      <div id="kinds"></div>
+      <div id="markList"></div>
+    </section>
+    <section data-pane="refs">
+      <p class="quiet" id="refMsg"></p>
+      <input id="refFind" type="search" placeholder="按作者、标题或年份筛选" aria-label="筛选参考文献">
+      <div id="refList"></div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="settings" aria-label="设置"><form id="setForm">
+  <h2>AI 接口</h2>
+  <p id="setWhy" hidden></p>
+  <label for="setKind">服务</label><select id="setKind"><option value="claude">Claude API</option><option value="other">其他（兼容 OpenAI 格式）</option></select>
+  <div data-for="claude"><label for="setModel">模型</label><select id="setModel"><option value="claude-sonnet-5-6">Claude Sonnet 5.6（推荐）</option><option value="claude-opus-5-6">Claude Opus 5.6（更强，更贵）</option><option value="claude-haiku-5-5">Claude Haiku 5.5（最便宜）</option></select></div>
+  <div data-for="other" hidden><label for="setBase">接口地址</label><input id="setBase" type="url" placeholder="https://…/v1"><label for="setOther">模型名称</label><input id="setOther" autocapitalize="off" autocomplete="off" spellcheck="false"><p class="check"><input id="setImages" type="checkbox"><label for="setImages">这个模型能看图片</label></p></div>
+  <label for="setKey">API key</label><input id="setKey" type="password" autocomplete="off" spellcheck="false">
+  <p class="check"><input id="setKeep" type="checkbox"><label for="setKeep">记在这个浏览器里（公用电脑请不要勾选）</label></p>
+  <p class="quiet">key 只发给你选的服务，不会上传到这个网站。论文文字和框选的图片也会发给该服务。</p>
+  <p id="setErr" role="alert"></p>
+  <div class="row"><button type="button" id="setForget" class="plain">删除 key</button><span class="row"><button type="button" id="setCancel">取消</button><button class="main">保存</button></span></div>
+  <h2>备份</h2>
+  <p class="quiet">标注、笔记和问答只存在这个浏览器里。换设备或清理浏览器前，请先导出。PDF 不包含在内。</p>
+  <div class="row wrap"><button type="button" id="backupOut">导出备份</button><label class="filebtn" for="backupIn">导入备份</label><input id="backupIn" type="file" accept=".json,application/json"></div>
+</form></dialog>
+
+<div id="pop" role="dialog" aria-label="操作" hidden></div>
+<div id="toast" role="status"></div>
+
+<script src="lib/pdf.min.js"></script>
+<script src="lib/marked.min.js"></script>
+<script src="lib/purify.min.js"></script>
+<script src="lib/katex.min.js"></script>
+<script src="store.js"></script>
+<script src="reader.js"></script>
+<script src="assistant.js"></script>
+<script src="direct.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

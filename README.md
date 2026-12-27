@@ -1,0 +1,30 @@
+# Margin 论文精读
+
+在浏览器里读论文：选中文字、公式或图表，讲解就出现在原文旁边。这是纯静态网页，没有服务器。
+
+## 放到 GitHub Pages
+
+1. 在 GitHub 新建一个仓库，例如 `margin`，选 **Public**（免费账户的 Pages 需要公开仓库）。
+2. 点 **uploading an existing file**，把这个文件夹**里面**的所有文件和 `lib` 文件夹一起拖进去，点 **Commit changes**。`index.html` 必须在仓库最外层。
+3. 打开 **Settings → Pages**，Source 选 **Deploy from a branch**，Branch 选 **main** 和 **/ (root)**，点 **Save**。
+4. 几分钟后打开 `https://你的用户名.github.io/margin/`。
+
+## 第一次使用
+
+点右上角“设置”，填入 AI 服务的 API key。不填 key 也能阅读、标注、查找和记笔记，只是没有讲解、翻译和问答。
+
+- Claude API：在 https://platform.claude.com 创建 key 并充值。它和 Claude 会员分开计费。
+- 其他服务：填兼容 OpenAI 格式的接口地址和模型名称。有些服务不允许网页直接访问，会显示“连不上 AI 接口”。
+
+## 安全
+
+- **不要把 key 写进任何文件或提交到仓库。** key 只应填在网页的“设置”里，它保存在你自己的浏览器中。
+- 知道网址的人都能打开这个网页，但看不到你的论文、笔记和 key。
+- 同一个 `用户名.github.io` 下的其他网页共用浏览器存储，理论上能读到这里保存的 key。不要在同一账户下放不信任的网页代码。
+- 建议给 key 设置每月消费上限。
+
+## 数据
+
+论文、标注和问答只存在当前浏览器里，不会自动同步。“设置”里可以导出和导入备份（不含 PDF）。
+
+`lib` 里是开源组件：pdf.js、marked、DOMPurify、KaTeX，许可证见 `lib/LICENSES.txt`。
