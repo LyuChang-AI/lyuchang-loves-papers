@@ -12,8 +12,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Noto+Serif+SC:wght@400;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="lib/katex.min.css">
-<link rel="stylesheet" href="reader.css?v=10">
-<link rel="stylesheet" href="theme.css?v=10">
+<link rel="stylesheet" href="reader.css?v=11">
+<link rel="stylesheet" href="theme.css?v=11">
 </head>
 <body data-view="home">
 
@@ -102,14 +102,21 @@
 </main>
 
 <dialog id="settings" aria-label="设置"><form id="setForm">
-  <h2>AI 接口</h2>
+  <h2 id="setTitle">AI 接口</h2>
   <p id="setWhy" hidden></p>
-  <label for="setKind">服务</label><select id="setKind"><option value="claude">Claude API</option><option value="other">其他（兼容 OpenAI 格式）</option></select>
-  <div data-for="claude"><label for="setModel">模型</label><select id="setModel"><option value="claude-sonnet-5-6">Claude Sonnet 5.6（推荐）</option><option value="claude-opus-5-6">Claude Opus 5.6（更强，更贵）</option><option value="claude-haiku-5-5">Claude Haiku 5.5（最便宜）</option></select></div>
-  <div data-for="other" hidden><label for="setBase">接口地址</label><input id="setBase" type="url" placeholder="https://…/v1"><label for="setOther">模型名称</label><input id="setOther" autocapitalize="off" autocomplete="off" spellcheck="false"><p class="check"><input id="setImages" type="checkbox"><label for="setImages">这个模型能看图片</label></p></div>
-  <label for="setKey">API key</label><input id="setKey" type="password" autocomplete="off" spellcheck="false">
+  <p class="quiet">选一家，填上它的 key 就能用。每家的 key 分开保存，随时可以切换。</p>
+  <div id="setKinds" role="radiogroup" aria-labelledby="setTitle"></div>
+  <p id="setHint" class="quiet" hidden></p>
+  <div id="siteBox" hidden><label for="setSite">账户</label><select id="setSite"><option value="0">国内版</option><option value="1">国际版</option></select></div>
+  <div id="baseBox" hidden><label for="setBase">接口地址</label><input id="setBase" type="url" placeholder="https://…/v1"></div>
+  <div class="keyrow"><label for="setKey" id="setKeyName">API key</label><a id="setGet" target="_blank" rel="noopener noreferrer">去申请 key</a></div>
+  <div class="keyrow"><input id="setKey" type="password" autocomplete="off" spellcheck="false"><button type="button" id="setCheck">检查 key</button></div>
+  <p id="setNote" class="quiet" role="status"></p>
+  <label for="setModel">模型</label><select id="setModel"></select>
+  <div id="ownModel" hidden><label for="setOther">模型名称</label><input id="setOther" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+  <p class="check" id="ownImages" hidden><input id="setImages" type="checkbox"><label for="setImages">这个模型能看图片</label></p>
   <p class="check"><input id="setKeep" type="checkbox"><label for="setKeep">记在这个浏览器里（公用电脑请不要勾选）</label></p>
-  <p class="quiet">key 只发给你选的服务，不会上传到这个网站。论文文字和框选的图片也会发给该服务。</p>
+  <p class="quiet">每个 key 只发给它自己的服务，不会上传到这个网站。论文文字和框选的图片也会发给该服务。</p>
   <p id="setErr" role="alert"></p>
   <div class="row"><button type="button" id="setForget" class="plain">删除 key</button><span class="row"><button type="button" id="setCancel">取消</button><button class="main">保存</button></span></div>
   <h2>备份</h2>
@@ -124,13 +131,13 @@
 <script src="lib/marked.min.js"></script>
 <script src="lib/purify.min.js"></script>
 <script src="lib/katex.min.js"></script>
-<script src="store.js?v=10"></script>
-<script src="reader.js?v=10"></script>
-<script src="assistant.js?v=10"></script>
-<script src="direct.js?v=10"></script>
-<script src="main.js?v=10"></script>
-<script src="library.js?v=10"></script>
-<script src="layout.js?v=10"></script>
-<script src="theme.js?v=10"></script>
+<script src="store.js?v=11"></script>
+<script src="reader.js?v=11"></script>
+<script src="assistant.js?v=11"></script>
+<script src="direct.js?v=11"></script>
+<script src="main.js?v=11"></script>
+<script src="library.js?v=11"></script>
+<script src="layout.js?v=11"></script>
+<script src="theme.js?v=11"></script>
 </body>
 </html>
