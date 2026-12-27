@@ -17,11 +17,12 @@ async function openDoc(doc, paper) {
   $('paperTitle').textContent = $('paperTitle').title = paper.title; $('pageCount').textContent = '/ ' + doc.numPages;
   const proxies = await Promise.all(Array.from({ length: doc.numPages }, (_, i) => doc.getPage(i + 1)));
   if (R !== r) return;
+  const wide = proxies.map(x => x.getViewport({ scale: CSS }).width), usual = [...wide].sort((a, b) => a - b)[wide.length >> 1];
   r.pages = proxies.map((proxy, i) => {
-    const v = proxy.getViewport({ scale: CSS });
+    const u = CSS * usual / wide[i], v = proxy.getViewport({ scale: u }); // pages of another paper size are drawn at the usual width
     const node = el('div', { className: 'page' }); node.dataset.n = i + 1;
     node.append(el('div', { className: 'wait', textContent: `第 ${i + 1} 页` }));
-    return { n: i + 1, proxy, w: v.width, h: v.height, node, on: false };
+    return { n: i + 1, proxy, u, w: v.width, h: v.height, node, on: false };
   });
   const z = +pref.get('zoom', 0); r.fit = !z; r.scale = z || fitScale();
   layout(); pdfEl.append(...r.pages.map(p => p.node));
@@ -36,7 +37,7 @@ function closeDoc() { if (!R) return; R.io?.disconnect(); R.pages.forEach(wipe);
 
 const fitScale = () => { const w = Math.max(...R.pages.map(p => p.w)); return Math.max(.3, Math.min(2.2, (pdfEl.clientWidth - (innerWidth < 860 ? 18 : 32) - (pdfEl.classList.contains('side') ? 14 : 0)) / (pdfEl.classList.contains('side') ? 2 : 1) / w)); };
 function layout() {
-  for (const p of R.pages) { p.node.style.width = p.w * R.scale + 'px'; p.node.style.height = p.h * R.scale + 'px'; p.node.style.setProperty('--scale-factor', R.scale * CSS); }
+  for (const p of R.pages) { p.node.style.width = p.w * R.scale + 'px'; p.node.style.height = p.h * R.scale + 'px'; p.node.style.setProperty('--scale-factor', R.scale * p.u); }
   $('zoomFit').textContent = Math.round(R.scale * 100) + '%';
 }
 function zoom(s) {
@@ -51,7 +52,7 @@ function zoom(s) {
 /* ---------- drawing pages ---------- */
 async function draw(p) {
   if (p.on) return; p.on = true; const r = R, turn = p.turn = {};
-  const v = p.proxy.getViewport({ scale: R.scale * CSS }), dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(14e6 / (v.width * v.height)));
+  const v = p.proxy.getViewport({ scale: R.scale * p.u }), dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(14e6 / (v.width * v.height)));
   const c = el('canvas', { width: Math.round(v.width * dpr), height: Math.round(v.height * dpr) });
   const marks = el('div', { className: 'marks' }), finds = el('div', { className: 'finds' }), text = el('div', { className: 'textLayer', lang: 'en' /* keeps the measured and the laid-out fallback font the same on a Chinese page */ });
   try {
@@ -269,7 +270,7 @@ pdfEl.addEventListener('pointerdown', e => {
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
 async function cropCanvas({ page, rect }, width) {
-  const p = R.pages[page - 1], s = Math.min(5, width / (rect.w * p.w)) * CSS, v = p.proxy.getViewport({ scale: s, offsetX: 0, offsetY: 0 });
+  const p = R.pages[page - 1], s = Math.min(5, width / (rect.w * p.w)) * p.u, v = p.proxy.getViewport({ scale: s, offsetX: 0, offsetY: 0 });
   const c = el('canvas', { width: Math.max(1, Math.round(rect.w * v.width)), height: Math.max(1, Math.round(rect.h * v.height)) }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   await p.proxy.render({ canvasContext: g, viewport: v, transform: [1, 0, 0, 1, -rect.x * v.width, -rect.y * v.height] }).promise; return c;
 }
@@ -300,7 +301,7 @@ $('findNext').onclick = () => stepFind(1); $('findPrev').onclick = () => stepFin
 
 /* ---------- contents ---------- */
 $('tocBtn').onclick = () => {
-  const rows = []; (function walk(list, d) { for (const o of list) { const b = btn(o.title, async () => { hidePop(); try { const dest = typeof o.dest === 'string' ? await R.doc.getDestination(o.dest) : o.dest; const n = await R.doc.getPageIndex(dest[0]) + 1, p = R.pages[n - 1]; const top = dest[1]?.name === 'XYZ' && dest[3] != null ? 1 - dest[3] * CSS / p.h : 0; const node = p.node; pdfEl.scrollTop = node.offsetTop - 14 + Math.max(0, top) * node.offsetHeight; } catch { say('这一条目录没有对应的页面'); } }, 'toc'); b.style.paddingInlineStart = 10 + d * 16 + 'px'; rows.push(b); if (d < 2 && o.items?.length) walk(o.items, d + 1); } })(R.outline, 0);
+  const rows = []; (function walk(list, d) { for (const o of list) { const b = btn(o.title, async () => { hidePop(); try { const dest = typeof o.dest === 'string' ? await R.doc.getDestination(o.dest) : o.dest; const n = await R.doc.getPageIndex(dest[0]) + 1, p = R.pages[n - 1]; const top = dest[1]?.name === 'XYZ' && dest[3] != null ? 1 - dest[3] * p.u / p.h : 0; const node = p.node; pdfEl.scrollTop = node.offsetTop - 14 + Math.max(0, top) * node.offsetHeight; } catch { say('这一条目录没有对应的页面'); } }, 'toc'); b.style.paddingInlineStart = 10 + d * 16 + 'px'; rows.push(b); if (d < 2 && o.items?.length) walk(o.items, d + 1); } })(R.outline, 0);
   showPop(rows, $('tocBtn').getBoundingClientRect(), { stay: true });
 };
 addEventListener('keydown', e => {
