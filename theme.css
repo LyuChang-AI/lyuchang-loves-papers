@@ -20,7 +20,7 @@ button.main{border-radius:8px;background:var(--main);color:var(--onmain)}button.
 
 /* top bar */
 #bar{height:54px;padding:0 16px;gap:14px}
-.brand,.brand:hover{background:linear-gradient(transparent 56%,var(--yellow) 56% 90%,transparent 90%);color:var(--ink);padding:0 3px;font-size:20px;letter-spacing:-.01em}
+.brand,.brand:hover{background:none;color:var(--ink);padding:0;font-size:19px;display:flex;align-items:baseline;gap:9px;white-space:nowrap;flex:none}.brand span{background:linear-gradient(transparent 58%,var(--yellow) 58% 94%,transparent 94%);padding:0 3px}.brand small{font-size:13.5px;font-weight:500;color:var(--soft)}[data-view=read] .brand small{display:none}@media(max-width:620px){.brand,.brand:hover{font-size:17px}[data-view=read] .brand span{font-size:15px}}
 .tools{gap:6px}#paperTitle{font-weight:500;color:var(--soft);margin-right:8px}
 #bar .tools>button,#bar .end>button{background:none;color:var(--ink)}#bar .tools>button:hover,#bar .end>button:hover{background:var(--field)}
 #bar .tools>button[aria-pressed=true]{background:var(--tint);color:var(--pen);font-weight:600}
