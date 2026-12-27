@@ -17,7 +17,7 @@
   const open = btn('对照翻译', () => setMode(mode === 'off' ? (narrow() ? 'over' : 'side') : 'off'), 'needsAI', '保留原版式，逐页翻译'); open.id = 'layBtn'; $('findBtn').before(open);
   const seg = el('div', { className: 'seg' }), bSide = btn('左右对照', () => setMode('side')), bOver = btn('只看译文', () => setMode('over')); seg.append(bSide, bOver);
   const msg = el('span', { id: 'layMsg', role: 'status' }), bThis = btn('翻译本页', () => R && ask(R.pages[R.page - 1]), 'needsAI'), bAll = btn('翻译全文', () => allRun ? stopAll() : confirmAll(), 'needsAI', '不包括参考文献和已译好的页'), bHere = btn('高亮本页', () => R && markPage(R.pages[R.page - 1]), 'needsAI', '只读这一页，更省 token'), bAuto = btn('高亮全文', () => $('autoBtn').click(), 'needsAI', '通读全文，不包括参考文献'), bPanel = btn('显示面板', () => { document.body.classList.toggle('nopanel'); bar(); });
-  const strip = el('div', { id: 'layBar', hidden: true }, seg, msg, bThis, bAll, bHere, bAuto, bPanel); $('findBar').before(strip);
+  const strip = el('div', { id: 'layBar', hidden: true }, seg, msg, el('span', { className: 'join' }, bThis, bAll), el('span', { className: 'join' }, bHere, bAuto), bPanel); bThis.classList.add('ic', 't'); bHere.classList.add('ic', 'h'); $('findBar').before(strip);
   new MutationObserver(() => { if (mode !== 'off' && $('autoMsg').textContent) say($('autoMsg').textContent); }).observe($('autoMsg'), { childList: true, characterData: true, subtree: true });
   new MutationObserver(() => bAuto.textContent = $('autoBtn').textContent === '停止' ? '停止高亮' : '高亮全文').observe($('autoBtn'), { childList: true });
   function bar() {
@@ -43,12 +43,12 @@
   async function blocksOf(p) {
     if (p.blocks) return p.blocks; await readText(p); await p.proxy.getOperatorList().catch(() => {}); // the operator list brings in the font names
     if (p.blocks) return p.blocks;
-    const vt = p.proxy.getViewport({ scale: CSS }).transform, fonts = {}, its = p.content.items;
+    const vt = p.proxy.getViewport({ scale: p.u }).transform, fonts = {}, its = p.content.items;
     const font = f => fonts[f] ??= (() => { let o = null; try { if (p.proxy.commonObjs.has(f)) o = p.proxy.commonObjs.get(f); } catch {} const name = o?.name || '', fam = p.content.styles[f]?.fontFamily || ''; return { b: /bold|medi(?!um)|black|heavy|semib|demi|CMBX|-B$/i.test(name) || !!o?.bold || !!o?.black, i: /ital|obli|slant|CMTI|-I$/i.test(name) || !!o?.italic, math: MATH.test(name), mono: MONO.test(name) || fam === 'monospace', serif: /times|rom|CMR|CMBX|CMTI|serif|garamond|minion|georgia|libertin|palat|book|STIX/i.test(name) && !/sans/i.test(name) || fam === 'serif' }; })();
     /* lines */
     const lines = []; let L = null, eol = false;
     its.forEach((it, k) => {
-      const t = pdfjsLib.Util.transform(vt, it.transform), s = Math.hypot(t[2], t[3]), x = t[4], y = t[5], w = it.width * CSS;
+      const t = pdfjsLib.Util.transform(vt, it.transform), s = Math.hypot(t[2], t[3]), x = t[4], y = t[5], w = it.width * p.u;
       if (!it.str.trim()) { if (L && it.str && w < 1.6 * L.s && Math.abs(y - L.y) < L.s) { L.run.push({ k, sp: true }); L.x1 = Math.max(L.x1, x + w); } if (it.hasEOL) eol = true; return; }
       if (Math.abs(t[1]) > .1 || s < 2) { L = null; return; }
       const gap = L ? x - L.x1 : 0, small = L && s < L.s * .82, big = font(it.fontName).math, near = L && Math.abs(y - L.y) < (big ? 1.1 : small || s > L.s * 1.2 ? .75 : .25) * Math.max(L.s, s);
@@ -82,7 +82,7 @@
       const words = (s.match(/\p{L}{2,}/gu) || []).length, share = (s.match(/\p{L}/gu) || []).length / (s.replace(/\s/g, '').length || 1), norm = letters(s);
       const head = b.lines.length < 3 && (sum('b') || F.s > p.body * 1.15 || /^\d+(\.\d+)*\.?\s+\p{Lu}/u.test(s)) && words > 0 && norm.length > 3;
       const x0 = Math.min(...b.lines.map(l => l.x0)), x1 = Math.max(...b.lines.map(l => l.x1)), many = b.lines.length > 1;
-      Object.assign(b, { x0, x1, top: F.y - F.s * .82, bottom: b.lines.at(-1).y + F.s * .28, s: F.s, bold: sum('b'), italic: sum('i'), serif: sum('serif'), indent: many && F.x0 - b.lines[1].x0 > .7 * F.s && F.x0 - b.lines[1].x0 < 4 * F.s, center: many ? b.lines.every(l => Math.abs((l.x0 + l.x1 - x0 - x1) / 2) < F.s * .4) && b.lines.some(l => l.x0 - x0 > F.s * .6) : Math.abs((x0 + x1) / 2 - p.w / 2) < p.w * .02 && x1 - x0 < p.w * .75 && !lines.some(l => l !== F && Math.abs(l.x0 - F.x0) < 2), sents: [] });
+      Object.assign(b, { x0, x1, top: F.y - F.s * .82, bottom: b.lines.at(-1).y + F.s * .28, s: F.s, bold: sum('b'), italic: sum('i'), serif: sum('serif'), indent: many && F.x0 - b.lines[1].x0 > .7 * F.s && F.x0 - b.lines[1].x0 < 4 * F.s, center: many ? b.lines.every(l => Math.abs((l.x0 + l.x1 - x0 - x1) / 2) < F.s * .4) && b.lines.some(l => l.x0 - x0 > F.s * .25) : Math.abs((x0 + x1) / 2 - p.w / 2) < p.w * .02 && x1 - x0 < p.w * .75 && !lines.some(l => l !== F && Math.abs(l.x0 - F.x0) < 2), sents: [] });
       b.go = share > .62 && !sum('mono') && (words >= 5 || head) && !(norm.length > 25 && refs.some(r => r.includes(norm.slice(0, 40)))); if (!b.go) return b;
       const cuts = [0]; for (const m of s.matchAll(/[.!?。！？]["”’)\]]*\s+(?=["“‘(\[]?[\p{Lu}\d])/gu)) if (!/(?:\bet al|\bFigs?|\bEqs?|\bSecs?|\bRefs?|\bTab|\bi\.e|\be\.g|\bvs|\bcf|\bDr|\bMr|\bMs|\bProf|\bNo|\bSt|\bapprox|\bresp|\bca|\bvol|\bpp|(?:^|[\s(.])\p{Lu})$/iu.test(s.slice(0, m.index)) || /[!?。！？]/.test(m[0][0])) cuts.push(m.index + m[0].length); cuts.push(s.length);
       for (let c = 0; c < cuts.length - 1; c++) {
@@ -101,7 +101,7 @@
     const isRef = B.map(b => { const t = text(b).replace(/^\d{1,3}(?=\p{L})/u, ''); return t.length > 11 && refs.some(r => r.includes(t.slice(0, 30))); }), head = B.findIndex(b => { const t = text(b).replace(/^\d{1,2}/, ''), m = t.match(/^(references|bibliography|bibliographie|références|literaturecited|workscited|参考文献|literatur|referencias|bibliografía)(andnotes)?/); return m && (t.length < m[0].length + 3 || t.slice(m[0].length).includes(first)); });
     const from = head >= 0 ? head : p.n > a || isRef.indexOf(true) === 0 ? 0 : p.n === a ? isRef.indexOf(true) : -1, to = p.n >= z ? isRef.lastIndexOf(true) : B.length - 1; if (from >= 0 && (p.n <= z || isRef.includes(true))) B.forEach((b, i) => { if (i >= from && i <= to) b.ref = true; });
   }
-  function bodySize(p) { const c = {}; p.content.items.forEach(it => { const s = Math.round(Math.hypot(it.transform[2], it.transform[3]) * CSS * 2) / 2; c[s] = (c[s] || 0) + it.str.length; }); p.body = +(Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || 13); }
+  function bodySize(p) { const c = {}; p.content.items.forEach(it => { const s = Math.round(Math.hypot(it.transform[2], it.transform[3]) * p.u * 2) / 2; c[s] = (c[s] || 0) + it.str.length; }); p.body = +(Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || 13); }
 
   /* ---------- drawing a translated page ---------- */
   function rich(node, text) {
@@ -128,7 +128,7 @@
     const g = p.g, z = p.z, k = R.scale; g.fillStyle = b.bg; b.lines.forEach((l, j) => { const top = l.y - l.s * .95, end = b.lines[j + 1] ? Math.max(l.y + l.s * .3, b.lines[j + 1].y - l.s * .9) : l.y + l.s * .32; g.fillRect((l.x0 - 1.5) * z, top * z, (l.x1 - l.x0 + 3) * z, (end - top) * z); });
     const d = b.el = el('div', { className: 'tb', dir: 'auto' }), many = b.lines.length > 1, w = (b.x1 - b.x0) * k, h = (b.bottom - b.top) * k, st = d.style;
     st.fontFamily = b.italic ? '"Source Serif 4","Kaiti SC",STKaiti,KaiTi,serif' : b.serif ? 'Times,"Times New Roman","Noto Serif SC","Songti SC",SimSun,serif' : 'Helvetica,Arial,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif'; st.fontWeight = b.bold ? 700 : 400; st.color = b.fg; st.left = b.x0 / p.w * 100 + '%'; st.top = b.top / p.h * 100 + '%'; st.width = w + 1 + 'px'; if (b.center) st.textAlign = 'center'; if (b.indent) st.textIndent = '2em';
-    b.sents.forEach((i, j) => { const s = el('span'); s.dataset.s = i; rich(s, t[i] === '=' ? p.sents[i].text : t[i]); if (j && !CJK()) d.append(' '); d.append(s); }); p.tr.insertBefore(d, p.badge);
+    b.sents.forEach((i, j) => { const s = el('span'); s.dataset.s = i; rich(s, t[i] === '=' ? p.sents[i].text : t[i]); if (j && !CJK()) d.append(' '); d.append(s); }); p.tr.insertBefore(d, p.badge); if (CJK() && many && !b.center && (d.textContent.match(/[A-Za-z0-9]/g) || []).length > d.textContent.length * .3) st.textAlign = 'start'; // many names and years: justified lines would tear apart
     let f = b.s * k * (CJK() ? .95 : .97), lh = many ? Math.max(1.15, Math.min(1.7, b.pitch / b.s)) : 1.2; const set = () => { st.fontSize = f + 'px'; st.lineHeight = lh; }; set();
     if (!many) { st.whiteSpace = 'nowrap'; const room = w * 1.04, need = d.scrollWidth; if (need > room) { f *= Math.max(.6, room / need); set(); if (d.scrollWidth > room * 1.05) { st.whiteSpace = 'normal'; } } st.lineHeight = h / f; return; }
     for (let q = 0; q < 40 && d.offsetHeight > h + f * .2; q++) { if (lh > 1.24) lh = Math.max(1.24, lh - .06); else if (f > b.s * k * .55) f *= .965; else break; set(); }
