@@ -89,9 +89,9 @@ $('setForm').onsubmit = e => {
 $('setForget').onclick = () => { Direct.cfg.key = ''; Direct.save(); $('setKey').value = ''; $('setErr').textContent = 'key 已从这个浏览器删除。'; };
 
 /* ---------- backup of highlights, notes and answers (PDF files are not included) ---------- */
-$('backupOut').onclick = async () => { const items = await idb.prefix(''); saveAs('margin-备份.json', new Blob([JSON.stringify({ margin: 1, items: items.map(({ id, ...v }) => [id, v]) })], { type: 'application/json' })); };
+$('backupOut').onclick = async () => { const items = await idb.prefix(''); saveAs('吕畅爱文献-备份.json', new Blob([JSON.stringify({ margin: 1, items: items.map(({ id, ...v }) => [id, v]) })], { type: 'application/json' })); };
 $('backupIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const j = JSON.parse(await f.text()); if (j.margin !== 1 || !Array.isArray(j.items)) throw 0; for (const [k, v] of j.items) if (typeof k === 'string' && v && typeof v === 'object') await idb.set('kv', k, { ...v, id: k.split('|').pop() }); location.reload(); }
-  catch { $('setErr').textContent = '这个文件不是 Margin 的备份。'; }
+  catch { $('setErr').textContent = '这个文件不是吕畅爱文献的备份。'; }
 };
