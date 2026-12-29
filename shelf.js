@@ -72,7 +72,7 @@
   const elsewhere = (hash, here) => { if (!window.open(location.pathname + location.search + hash, '_blank')) { backToWant = true; here(); } }; // a paper opens in a new page, so the list stays as it was
   const opened = new Set();
   function wantRow(w) { // one line of the list; a click on the title opens the abstract and the note
-    const id = wantId(w), p = papers.find(x => sameWork(w, x)), n = el('div', { className: 'wr' + (w.done ? ' done' : '') }), tick = el('input', { type: 'checkbox', checked: !!w.done, title: '读完了就打勾' }); tick.ariaLabel = '读完 ' + w.title; tick.onchange = () => { w.done = tick.checked ? Date.now() : 0; keepWant(w); drawWant(); };
+    const id = wantId(w), p = papers.find(x => x.id === w.pid) || papers.find(x => sameWork(w, x)), n = el('div', { className: 'wr' + (w.done ? ' done' : '') }), tick = el('input', { type: 'checkbox', checked: !!w.done, title: '读完了就打勾' }); tick.ariaLabel = '读完 ' + w.title; tick.onchange = () => { w.done = tick.checked ? Date.now() : 0; keepWant(w); drawWant(); };
     const lv = window.Metrics?.level(w.where || ''), bits = [lv && !lv.side && lv.ccf && 'CCF ' + lv.ccf, lv && !lv.side && !lv.ccf && lv.core && 'CORE ' + lv.core].filter(Boolean), more = el('div', { className: 'wmore', hidden: !opened.has(id) });
     const fill = () => { const c = workCard(w, { list: true }), t = el('textarea', { value: w.memo || '', rows: 2, placeholder: '写点备注' }); t.ariaLabel = '备注'; keepNote(t, v => { if (v === (w.memo || '')) return; w.memo = v; keepWant(w); memo.textContent = v; memo.hidden = !v; }); c.addEventListener('kept', () => keepWant(w)); more.replaceChildren(c, t, el('div', { className: 'acts' }, btn(w.must ? '改为选读' : '标为必读', () => { w.must = w.must ? 0 : 1; keepWant(w); drawWant(); }))); }; if (!more.hidden) fill();
     const why = Object.entries(w.proj || {}).filter(([k]) => !wantProj || k === wantProj).map(([k, v]) => el('p', { className: 'memo', dir: 'auto' }, el('b', { textContent: (wantProj ? '第 ' + v.o + ' 相关' : k + ' 相关文献') + '：' }), v.why || ''));
@@ -95,7 +95,7 @@
   const isPdf = b => new TextDecoder('latin1').decode(b.slice(0, 1024)).includes('%PDF');
   async function grab(urls, name) { for (const u of urls) try { const r = await fetch(u); if (!r.ok) continue; const b = await r.arrayBuffer(); if (!isPdf(b)) continue; await addFiles([new File([b], name.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120) + '.pdf', { type: 'application/pdf' })]); return true; } catch (e) { console.warn('pdf', e); } return false; }
   async function fromWork(w) {
-    if (R) goHome(); page(''); homeMsg('正在下载《' + w.title + '》…'); if (w.pdf?.length && await grab(w.pdf, w.title)) return true;
+    if (R) goHome(); page(''); homeMsg('正在下载《' + w.title + '》…'); if (w.pdf?.length && await grab(w.pdf, w.title)) { shelved(w); return true; }
     $('homeMsg').replaceChildren(w.free ? '这篇有免费全文，但那个网站不允许直接读取。请先下载，再拖到这里：' : '没有找到《' + w.title + '》的免费全文。可以到出版社网页看看：', link(w.free || w.url || 'https://doi.org/' + w.doi, w.free ? '下载 PDF' : '打开网页')); return false;
   }
   form.onsubmit = async e => {
@@ -189,6 +189,12 @@
   $('lang').addEventListener('change', () => { if (home.classList.contains('x-cmp')) loadCells().then(drawCmp); });
   started.then(async () => { (await Store.list('want').catch(() => [])).forEach(w => wants.set(w.id, w)); drawTabs(); if (!R) drawHome(); const m = location.hash.match(/^#(get|open):(.+)$/); if (m) { backToWant = true; const id = decodeURIComponent(m[2]), w = m[1] === 'get' && wants.get(id), p = m[1] === 'open' && papers.find(x => x.id === id); if (w) fromWork(w); else if (p) openPaper(p); else page('want'); } });
   const goHomeOld = goHome; window.goHome = () => { goHomeOld(); if (backToWant) { backToWant = false; page('want'); } }; $('goHome').onclick = window.goHome; // back from a paper opened from the reading list: to the list, as it was left
+  function shelved(w) { // the downloaded copy is this work: the reading list shows it as on the shelf, here and in other pages
+    const p = R?.paper; if (!p) return; if (!p.meta?.doi && w.doi) { p.meta = { doi: w.doi, title: w.title, by: w.by, year: w.year, where: w.where }; Store.set('', p.id, p); } if (wants.get(wantId(w)) === w && w.pid !== p.id) { w.pid = p.id; keepWant(w); }
+  }
+  addEventListener('visibilitychange', async () => { // a paper downloaded in another page is on the shelf here too
+    if (document.hidden || R) return; const fresh = await Store.list('').catch(() => []); let n = 0; for (const f of fresh) { const q = papers.find(x => x.id === f.id); if (!q) { papers.push(f); n++; } else if (!q.meta?.doi && f.meta?.doi) { q.meta = f.meta; n++; } } if (R) return; await window.reloadWants(); if (n) drawHome();
+  });
   window.reloadWants = async () => { wants.clear(); (await Store.list('want').catch(() => [])).forEach(w => wants.set(w.id, w)); drawTabs(); if (home.classList.contains('x-want')) drawWant(); };
 
   /* ---------- working without a connection ---------- */
