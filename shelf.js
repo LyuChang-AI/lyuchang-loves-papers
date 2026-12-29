@@ -101,7 +101,6 @@
     if (R) goHome(); page(''); homeMsg('正在下载《' + w.title + '》…'); if (w.pdf?.length && await grab(w.pdf, w.title)) { shelved(w); return true; }
     const ax = await arxivOf(w); if (ax && await grab([ax], w.title)) { w.pdf = [ax, ...(w.pdf || []).filter(u => u !== ax)]; shelved(w); return true; } // many publishers do not let a web page read their PDF; arXiv does
     const listed = wants.get(wantId(w)) === w; if (listed && w.free && !w.nodl) { w.nodl = 1; keepWant(w); drawWant(); }
-    if (listed && /^#get:/.test(location.hash)) return location.replace(w.free || w.url || 'https://doi.org/' + w.doi), false; // a page opened only to download this shows the PDF itself, not the home page
     $('homeMsg').replaceChildren(w.free ? '这篇有免费全文，但那个网站不允许直接读取。请先下载，再拖到这里：' : '没有找到《' + w.title + '》的免费全文。可以到出版社网页看看：', link(w.free || w.url || 'https://doi.org/' + w.doi, w.free ? '下载 PDF' : '打开网页')); return false;
   }
   form.onsubmit = async e => {
