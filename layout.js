@@ -58,6 +58,13 @@
     });
     const most = (l, q) => (l[q] || 0) > l.n * .6, txt = l => l.run.map(r => its[r.k].str).join('');
     lines.forEach(l => { if (l.run.length > 1 && /^\s*[^\p{L}\p{N}"“‘'(\[$]\s*$/u.test(its[l.run[0].k].str)) { l.run.shift(); while (l.run[0]?.sp) l.run.shift(); if (l.run.length) l.x0 = l.run[0].x; l.item = true; } }); // the bullet itself stays on the page
+    /* review copies number every line in the margin; left in, each number would cut a paragraph in two */
+    const nums = lines.filter(l => /^\s*\d{1,4}\s*$/.test(txt(l))), rest = lines.filter(l => !nums.includes(l)), few = rest.length * .05, drop = new Set();
+    for (const l of nums) {
+      const col = nums.filter(m => Math.abs(m.x1 - l.x1) < 3).sort((m, n) => m.y - n.y), v = col.map(m => +txt(m)); if (col.length < 5 || v.filter((x, i) => i && x > v[i - 1]).length < (v.length - 1) * .9) continue;
+      if (rest.filter(m => m.x0 < l.x1).length <= few || rest.filter(m => m.x1 > l.x0).length <= few) drop.add(l);
+    }
+    if (drop.size) lines.splice(0, lines.length, ...lines.filter(l => !drop.has(l)));
     /* paragraphs */
     const out = []; let B = null;
     for (const l of lines) {
@@ -119,6 +126,7 @@
   }
   async function paint(p) {
     if (!p.tr || !p.ready) return; const r = R; if (!p.body) bodySize(p); await r.textReady; await saved(); await blocksOf(p); if (R !== r || !p.tr || !p.ready) return;
+    const old = R.ai.get(key(p)); if (old?.done && old.count !== p.sents.length) R.ai.delete(key(p)); // translated when the page was cut differently: offer it again
     const src = p.node.querySelector('canvas'), c = el('canvas', { width: src.width, height: src.height }), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0); p.g = g; p.z = src.width / p.w;
     p.blocks.forEach(b => { b.el = null; if (b.go) colours(b, g, p.z); }); p.badge = el('div', { className: 'badge' }); p.tr.replaceChildren(c, el('div', { className: 'tmarks' }), p.badge); const t = tr(p); p.blocks.forEach(b => put(p, b, t)); marksOn(p); badge(p); light(); bar();
   }
