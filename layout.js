@@ -6,7 +6,8 @@
     + '.tb{position:absolute;overflow:visible;text-align:justify;overflow-wrap:break-word;font-kerning:normal}.tb span[data-s]{cursor:pointer;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.tb span[data-k]{background:color-mix(in srgb,var(--k),transparent 38%)}.tb span[data-s]:hover{box-shadow:0 0 0 1px #1b3fd188}.tb span.on{background:#1b3fd133;box-shadow:0 0 0 1px #1b3fd1}.tb sup,.tb sub{font-size:.7em;line-height:0}.tb .katex{font-size:1em}.tb em{font-style:normal;font-family:"Kaiti SC",STKaiti,KaiTi,serif}'
     + '.sync,.tr .tmarks{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply}.sync i{position:absolute;background:#1b3fd133;outline:1px solid #1b3fd1}.tr .tmarks i{position:absolute;opacity:.62;background:var(--k)}'
     + '.badge{position:absolute;top:8px;right:8px;z-index:3;background:#15161a;color:#fff;font-size:14px;padding:5px 10px;border-radius:6px;max-width:80%}.badge button{background:#fff;color:#15161a;min-height:28px;padding:2px 9px;margin-left:8px;font-size:14px}.badge:empty{display:none}'
-    + '.two:not(.side).snip .tr,#stage:has(#findBar:not([hidden])) .two:not(.side) .tr{display:none}#layBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 12px;background:var(--bg);border-bottom:1px solid var(--line)}#layBar .seg{margin:0;flex:none}#layBar .seg button{padding-inline:12px;white-space:nowrap}#layMsg{font-size:14px;color:var(--soft);margin-right:auto}#layBtn[aria-pressed=true]{background:var(--yellow);color:var(--on)}@media(min-width:861px){.nopanel #panel,.nopanel #grip{display:none}}';
+    + '.two:not(.side).snip .tr,#stage:has(#findBar:not([hidden])) .two:not(.side) .tr{display:none}#layBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 12px;background:var(--bg);border-bottom:1px solid var(--line)}#layBar .seg{margin:0;flex:none}#layBar .seg button{padding-inline:12px;white-space:nowrap}#layMsg{font-size:14px;color:var(--soft);margin-right:auto}#layBtn[aria-pressed=true]{background:var(--yellow);color:var(--on)}@media(min-width:861px){.nopanel #panel,.nopanel #grip{display:none}}'
+    + '#split{grid-column:1;justify-self:end;width:18px;margin-right:-18px;z-index:4;cursor:col-resize;touch-action:none;outline:0}#split i{position:sticky;top:calc(50% - 32px);display:block;width:8px;height:64px;margin:0 auto;border-radius:9px;background:#8b90a0;box-shadow:0 0 0 2px #fff;transition:background .15s}#split:hover i,#split:focus-visible i,#split.on i{background:#4f46e5}#split b{font-style:normal;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;white-space:nowrap;background:#2e2e2e;color:#fff;font-size:13px;font-weight:600;padding:4px 11px;border-radius:99px}#split.on b{display:block}.pulling{user-select:none;-webkit-user-select:none}.pulling *{cursor:col-resize!important}.mini .figlay{display:none}';
   document.head.append(el('style', { textContent: css }));
 
   let mode = pref.get('lay', 'off'), allRun = false, active = null; // off, side, over
@@ -25,18 +26,54 @@
     if (R?.pages.length) { const all = R.pages.filter(p => !refOnly(p) && !p.none), n = all.filter(p => R.ai.get(key(p))?.done).length, now = R.pages[R.page - 1], done = R.ai.get(key(now))?.done, busy = jobs.has(now.n); msg.textContent = '已译 ' + n + ' / ' + all.length + ' 页' + (all.length < R.pages.length ? '（不含参考文献）' : ''); bThis.disabled = !!done || busy; bThis.textContent = busy ? '正在翻译…' : done ? '本页已译' : '翻译本页'; }
   }
   function setMode(m) {
-    const was = mode; mode = m; pref.set('lay', m); if (was === 'off' && m !== 'off') document.body.classList.add('nopanel'); if (m === 'off') { document.body.classList.remove('nopanel'); stopAll(); jobs.forEach(j => j.ctl.abort()); }
-    if (R) { apply(); zoom(R.fit ? 0 : R.scale); }
+    const was = mode, before = R && R.scale * grown(), place = here(); mode = m; pref.set('lay', m); if (was === 'off' && m !== 'off') document.body.classList.add('nopanel'); if (m === 'off') { document.body.classList.remove('nopanel'); stopAll(); jobs.forEach(j => j.ctl.abort()); }
+    if (R) { apply(); zoom(R.fit ? 0 : before / grown()); place(); }
   }
   function apply() {
     pdfEl.classList.toggle('two', mode !== 'off'); pdfEl.classList.toggle('side', mode === 'side'); bar(); if (!R) return;
     R.pages.forEach(p => {
+      p.tall ??= !!Object.defineProperty(p.node, 'offsetHeight', { get: () => p.h * R.scale * grown() }); // the reader finds its place by this height: with a larger translation it is the height of the whole row
       if (mode === 'off') { p.tr?.remove(); p.tr = null; p.node.style.gridRow = ''; return; }
       p.node.style.gridRow = p.n; if (!p.tr) { p.tr = el('div', { className: 'tr' }); p.tr.dataset.n = p.n; p.tr.style.gridRow = p.n; p.node.after(p.tr); } size(p); if (p.ready) paint(p); else blank(p);
     });
+    if (mode === 'side') { split.style.gridRow = '1 / span ' + R.pages.length; pdfEl.append(split); } else split.remove(); slide();
   }
-  const size = p => { if (p.tr) { p.tr.style.width = p.w * R.scale + 'px'; p.tr.style.height = p.h * R.scale + 'px'; } };
+  const size = p => { if (p.tr) { const k = R.scale * grown(); p.tr.style.width = p.w * k + 'px'; p.tr.style.height = p.h * k + 'px'; } };
   const blank = p => p.tr?.replaceChildren(el('div', { className: 'wait', textContent: '第 ' + p.n + ' 页译文' }));
+
+  /* ---------- the bar between the two sides: pull it left and the translation grows over the original ---------- */
+  let grow = Math.max(1, Math.min(4, +pref.get('laySplit', 1) || 1)), pull = null; // translation width / original width
+  const grown = () => pdfEl.classList.contains('side') ? grow : 1;
+  const split = el('div', { id: 'split', tabIndex: 0, title: '左右拖动，调整译文大小；双击恢复一样大' }, el('i', {}, el('b'))); split.setAttribute('role', 'separator'); split.setAttribute('aria-orientation', 'vertical'); split.setAttribute('aria-label', '调整译文大小');
+  function here() { // remembers the line being read; the function it returns goes back there
+    if (!R?.pages.length) return () => {}; const p = R.pages[R.page - 1], at = () => { const b = (p.tr || p.node).getBoundingClientRect(); return [pdfEl.getBoundingClientRect().top - b.top, b.height]; }, [y, h] = at(), f = y / (h || 1);
+    return () => { const [y, h] = at(); pdfEl.scrollTop += f * h - y; slide(); };
+  }
+  function slide() { // the smaller original keeps level with the part of the translation on the screen
+    if (!R) return; const on = mode === 'side' && (grow > 1 || pull), v = pdfEl.getBoundingClientRect(), zl = pull?.l || 1; pdfEl.classList.toggle('mini', on && grow > 1.9);
+    const move = R.pages.map(p => { if (!on || !p.tr) return ''; const b = p.tr.getBoundingClientRect(), d = b.height - p.h * R.scale * zl; return d < 1 ? '' : 'translateY(' + Math.max(0, Math.min(1, (v.top - b.top) / Math.max(d, b.height - v.height))) * d / zl + 'px)'; });
+    R.pages.forEach((p, i) => { if (p.node.style.transform !== move[i]) p.node.style.transform = move[i]; });
+  }
+  let due = 0; pdfEl.addEventListener('scroll', () => { if (mode === 'side' && !due) due = requestAnimationFrame(() => { due = 0; slide(); }); }, { passive: true });
+  const total = () => R.scale * (1 + grow);
+  function setGrow(g, place = here()) { const t = total(); grow = Math.max(1, Math.min(4, g)); pref.set('laySplit', grow); zoom(R.fit ? 0 : t / (1 + grow)); place(); }
+  split.onpointerdown = e => {
+    if (!R || e.button) return; e.preventDefault(); split.focus({ preventScroll: true }); split.setPointerCapture(e.pointerId); const p = R.pages[R.page - 1], x0 = p.node.getBoundingClientRect().left;
+    pull = { id: e.pointerId, x0, w: p.w * total(), t: total(), was: grow, grab: e.clientX - x0 - p.w * R.scale, place: here(), l: 1, moved: false }; document.body.classList.add('pulling');
+  };
+  split.onpointermove = e => {
+    if (!pull || e.pointerId !== pull.id) return; pull.x = e.clientX; if (pull.raf) return; pull.raf = requestAnimationFrame(() => {
+      if (!pull) return; pull.raf = 0; const raw = (pull.x - pull.grab - pull.x0) / pull.w, part = raw > .47 ? .5 : Math.max(.2, raw); if (!pull.moved && Math.abs(raw - 1 / (1 + pull.was)) < .004) return;
+      pull.moved = true; pull.alone = raw < .1; pull.g = (1 - part) / part; pull.l = pull.t * part / R.scale; const r = pull.t * (1 - part) / (R.scale * pull.was); split.classList.add('on'); split.querySelector('b').textContent = pull.alone ? '松开后只看译文' : '译文 ' + Math.round((1 - part) * 100) + '%';
+      R.pages.forEach(p => { p.node.style.zoom = pull.l; if (p.tr) p.tr.style.zoom = r; }); pull.place(); // a quick preview; the pages are drawn again, sharp, on release
+    });
+  };
+  const drop = e => {
+    if (!pull || e.pointerId !== pull.id) return; const q = pull; cancelAnimationFrame(q.raf); pull = null; document.body.classList.remove('pulling'); split.classList.remove('on'); if (!R) return; R.pages.forEach(p => { p.node.style.zoom = ''; if (p.tr) p.tr.style.zoom = ''; });
+    if (q.moved && e.type === 'pointerup') q.alone ? setMode('over') : setGrow(q.g, q.place); else q.place();
+  };
+  split.onpointerup = split.onpointercancel = drop; split.ondblclick = () => R && setGrow(1);
+  split.onkeydown = e => { const d = { ArrowLeft: 1.2, ArrowRight: 1 / 1.2 }[e.key]; if (d && R) { e.preventDefault(); e.stopPropagation(); setGrow(grow * d < 1.05 ? 1 : grow * d); } };
 
   /* ---------- finding the paragraphs of a page ---------- */
   const MATH = /CMMI|CMSY|CMEX|MSAM|MSBM|Symbol|Math|MTSY|MTMI|EUFM|rsfs/i, MONO = /mono|courier|CMTT|typewriter|consol|menlo|inconsolata/i;
@@ -134,7 +171,7 @@
   const tr = p => { const v = R.ai.get(key(p)); return v && v.count === p.sents.length ? v.t : {}; };
   function put(p, b, t) {
     if (b.el || !b.go || !p.tr || !p.g || !b.sents.length || !b.sents.every(i => t[i] != null) || b.sents.every(i => t[i] === '=')) return;
-    const g = p.g, z = p.z, k = R.scale; g.fillStyle = b.bg; b.lines.forEach((l, j) => { const top = l.y - l.s * .95, end = b.lines[j + 1] ? Math.max(l.y + l.s * .3, b.lines[j + 1].y - l.s * .9) : l.y + l.s * .32; g.fillRect((l.x0 - 1.5) * z, top * z, (l.x1 - l.x0 + 3) * z, (end - top) * z); });
+    const g = p.g, z = p.z, k = R.scale * grown(); g.fillStyle = b.bg; b.lines.forEach((l, j) => { const top = l.y - l.s * .95, end = b.lines[j + 1] ? Math.max(l.y + l.s * .3, b.lines[j + 1].y - l.s * .9) : l.y + l.s * .32; g.fillRect((l.x0 - 1.5) * z, top * z, (l.x1 - l.x0 + 3) * z, (end - top) * z); });
     const d = b.el = el('div', { className: 'tb', dir: 'auto' }), many = b.lines.length > 1, w = (b.x1 - b.x0) * k, h = (b.bottom - b.top) * k, st = d.style;
     st.fontFamily = b.italic ? '"Source Serif 4","Kaiti SC",STKaiti,KaiTi,serif' : b.serif ? 'Times,"Times New Roman","Noto Serif SC","Songti SC",SimSun,serif' : 'Helvetica,Arial,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif'; st.fontWeight = b.bold ? 700 : 400; st.color = b.fg; st.left = b.x0 / p.w * 100 + '%'; st.top = b.top / p.h * 100 + '%'; st.width = w + 1 + 'px'; if (b.center) st.textAlign = 'center'; if (b.indent) st.textIndent = '2em';
     b.sents.forEach((i, j) => { const s = el('span'); s.dataset.s = i; rich(s, t[i] === '=' ? p.sents[i].text : t[i]); if (j && !CJK()) d.append(' '); d.append(s); }); p.tr.insertBefore(d, p.badge); if (CJK() && many && !b.center && (d.textContent.match(/[A-Za-z0-9]/g) || []).length > d.textContent.length * .3) st.textAlign = 'start'; // many names and years: justified lines would tear apart
@@ -241,10 +278,10 @@
   const old = { draw, wipe, layout, openDoc, showTab };
   window.draw = async p => { await old.draw(p); if (mode !== 'off' && p.ready) paint(p); };
   window.wipe = p => { const was = p.on; old.wipe(p); if (was) { p.g = p.badge = null; p.blocks?.forEach(b => b.el = null); blank(p); } };
-  window.layout = () => { old.layout(); R.pages.forEach(size); };
-  let opening = false; window.openDoc = async (...a) => { opening = true; jobs.forEach(j => j.ctl.abort()); jobs.clear(); stopAll(); active = null; if (mode === 'side' && narrow()) mode = 'over'; pdfEl.classList.toggle('two', mode !== 'off'); pdfEl.classList.toggle('side', mode === 'side'); document.body.classList.toggle('nopanel', mode !== 'off'); await old.openDoc(...a); apply(); setTimeout(() => opening = false, 0); };
+  window.layout = () => { old.layout(); R.pages.forEach(size); slide(); };
+  let opening = false; window.openDoc = async (...a) => { opening = true; jobs.forEach(j => j.ctl.abort()); jobs.clear(); stopAll(); active = null; if (mode === 'side' && narrow()) mode = 'over'; pdfEl.classList.toggle('two', mode !== 'off'); pdfEl.classList.toggle('side', mode === 'side'); document.body.classList.toggle('nopanel', mode !== 'off'); await old.openDoc(...a); const place = here(); apply(); place(); setTimeout(() => opening = false, 0); };
   window.showTab = t => { old.showTab(t); if (!opening) { document.body.classList.remove('nopanel'); bar(); } };
   const drawn = drawMarks; window.drawMarks = () => { drawn(); if (R && mode !== 'off') R.pages.forEach(p => p.ready && marksOn(p)); };
-  window.Lay = { blocksOf: async p => { await saved(); if (!p.body) { await readText(p); bodySize(p); } return blocksOf(p); }, text: tr, sentAt }; // for reading aloud
+  window.Lay = { grow: grown, blocksOf: async p => { await saved(); if (!p.body) { await readText(p); bodySize(p); } return blocksOf(p); }, text: tr, sentAt }; // for reading aloud
   $('lang').addEventListener('change', () => { if (R && mode !== 'off') { R.pages.forEach(p => { p.failed = ''; if (p.ready) paint(p); }); bar(); } }); bar();
 })();
