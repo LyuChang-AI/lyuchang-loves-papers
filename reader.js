@@ -35,15 +35,16 @@ async function openDoc(doc, paper) {
 }
 function closeDoc() { if (!R) return; R.io?.disconnect(); R.pages.forEach(wipe); R.doc.destroy(); R = null; $('tocBtn').hidden = true; hidePop(); closeFind(); snipMode(false); }
 
-const fitScale = () => { const w = Math.max(...R.pages.map(p => p.w)); return Math.max(.3, Math.min(2.2, (pdfEl.clientWidth - (innerWidth < 860 ? 18 : 32) - (pdfEl.classList.contains('side') ? 14 : 0)) / (pdfEl.classList.contains('side') ? 2 : 1) / w)); };
+const trGrow = () => window.Lay?.grow() ?? 1, least = () => trGrow() > 1 ? .1 : .3; // how many times larger the translation is than the original beside it
+const fitScale = () => { const w = Math.max(...R.pages.map(p => p.w)); return Math.max(least(), Math.min(2.2, (pdfEl.clientWidth - (innerWidth < 860 ? 18 : 32) - (pdfEl.classList.contains('side') ? 14 : 0)) / (pdfEl.classList.contains('side') ? 1 + trGrow() : 1) / w)); };
 function layout() {
   for (const p of R.pages) { p.node.style.width = p.w * R.scale + 'px'; p.node.style.height = p.h * R.scale + 'px'; p.node.style.setProperty('--scale-factor', R.scale * p.u); }
-  $('zoomFit').textContent = Math.round(R.scale * 100) + '%';
+  $('zoomFit').textContent = Math.round(R.scale * trGrow() * 100) + '%';
 }
 function zoom(s) {
   if (!R) return;
   const p = R.pages[R.page - 1], frac = (pdfEl.scrollTop - p.node.offsetTop) / p.node.offsetHeight;
-  R.fit = !s; R.scale = s ? Math.max(.3, Math.min(4, s)) : fitScale(); pref.set('zoom', s ? R.scale : 0);
+  R.fit = !s; R.scale = s ? Math.max(least(), Math.min(4, s)) : fitScale(); pref.set('zoom', s ? R.scale : 0);
   const shown = R.pages.filter(q => q.on); shown.forEach(wipe); layout();
   pdfEl.scrollTop = p.node.offsetTop + frac * p.node.offsetHeight; hidePop();
   R.io.disconnect(); R.pages.forEach(q => R.io.observe(q.node));
@@ -52,7 +53,7 @@ function zoom(s) {
 /* ---------- drawing pages ---------- */
 async function draw(p) {
   if (p.on) return; p.on = true; const r = R, turn = p.turn = {};
-  const v = p.proxy.getViewport({ scale: R.scale * p.u }), dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(14e6 / (v.width * v.height)));
+  const v = p.proxy.getViewport({ scale: R.scale * p.u }), dpr = Math.min(Math.min(2, devicePixelRatio || 1) * trGrow(), Math.sqrt(14e6 / (v.width * v.height)));
   const c = el('canvas', { width: Math.round(v.width * dpr), height: Math.round(v.height * dpr) });
   const marks = el('div', { className: 'marks' }), finds = el('div', { className: 'finds' }), text = el('div', { className: 'textLayer', lang: 'en' /* keeps the measured and the laid-out fallback font the same on a Chinese page */ });
   try {
